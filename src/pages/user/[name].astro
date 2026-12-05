@@ -1,4 +1,7 @@
 ---
+import CsvLink from "../../components/CsvLink.astro";
+import Market from "../../components/Market";
+import { maintainerCsv } from "../../domain/statistics";
 import Layout from "../../layouts/Layout.astro";
 import Failure from "../../components/Failure.astro";
 import Periods from "../../components/Periods.astro";
@@ -20,6 +23,9 @@ try {
 } catch (error) {
   Astro.response.status = error instanceof Missing ? 404 : 502;
 }
+const stats = data?.stats;
+const measured = new Map(stats?.ranked.map((r) => [r.name, r.downloads]));
+const top = stats?.ranked.slice(0, 50) ?? [];
 const title = data
   ? "User " + name + "'s npm Packages & Download Stats | npm stats info"
   : "User unavailable | npmstats";
@@ -53,13 +59,48 @@ const description =
         <div class="summary">
           <div>
             <h2>Downloads</h2>
-            <strong class="metric">{data.total.toLocaleString("en-US")}</strong>
+            <strong class="metric">
+              {stats?.ranked.length ? stats.total.toLocaleString("en-US") : "—"}
+            </strong>
           </div>
           <Periods kind="user" {name} {period} {page} />
         </div>
         <p class="muted">
-          For unscoped packages published more than a day ago.
+          {stats ? (
+            <>
+              {stats.ranked.length} measured · {data.scoped} scoped excluded ·{" "}
+              {data.unknown} unavailable
+              {stats.range && (
+                <>
+                  {" "}
+                  · {stats.range.start} through {stats.range.end}
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              Download counts unavailable.{" "}
+              <a href={Astro.url.pathname + Astro.url.search}>Retry counts</a>
+            </>
+          )}
         </p>
+        {stats?.range && top.length > 0 && (
+          <>
+            <CsvLink
+              csv={maintainerCsv(top, stats.range)}
+              filename={name + "-" + period + "-" + stats.range.end + ".csv"}
+              label={"Export top " + top.length + " CSV"}
+            />
+            <Market
+              client:visible
+              name={"@" + name}
+              names={top.map((p) => p.name)}
+              api={downloadsApi}
+              range={stats.range}
+              {period}
+            />
+          </>
+        )}
       </section>
       <section class="listing">
         <h2>
@@ -72,9 +113,10 @@ const description =
                 <a href={detailUrl("package", pkg, period)}>{pkg}</a>
               </h3>
               <CardStats
-                client:only="react"
+                client:visible
                 api={downloadsApi}
                 name={pkg}
+                measured={measured.get(pkg)}
                 {period}
               />
             </li>

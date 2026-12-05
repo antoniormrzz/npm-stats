@@ -5,7 +5,7 @@ import sanitize, { defaultSchema } from "rehype-sanitize";
 import slug from "rehype-slug";
 import prism from "rehype-prism-plus";
 import gfm from "remark-gfm";
-import "github-markdown-css/github-markdown.css";
+import "github-markdown-css/github-markdown-dark.css";
 import "../styles/readme.css";
 
 const schema = {

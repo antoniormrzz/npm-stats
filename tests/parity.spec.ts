@@ -209,7 +209,7 @@ test("published README fallback, rich text and yearly summaries", async ({
   await page.emulateMedia({ colorScheme: "light" });
   expect(
     await readme.evaluate((el) => getComputedStyle(el).backgroundColor),
-  ).not.toEqual(darkBackground);
+  ).toEqual(darkBackground);
   await page.goto("/package/missing-readme");
   await expect(
     page.getByRole("link", { name: "Visit homepage" }),

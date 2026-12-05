@@ -1,3 +1,7 @@
+import {
+  dependencyBranches,
+  type ManifestDependencies,
+} from "./dependencies.ts";
 export const periods = {
   "last-day": "Daily",
   "last-week": "Weekly",
@@ -81,12 +85,14 @@ export function pointTotal(points: Point | Record<string, Point | null>) {
   );
 }
 
-type Manifest = {
+type Manifest = ManifestDependencies & {
+  author?: { name?: string } | string;
+  maintainers?: { name?: string }[];
   readme?: string;
   homepage?: string;
   repository?: { url?: string } | string;
   bugs?: { url?: string };
-  _npmUser?: { name?: string };
+  _npmUser?: { name?: string; trustedPublisher?: { id?: string } };
 };
 export type Metadata = Manifest & {
   readmeFilename?: string;
@@ -122,7 +128,33 @@ export function packageInfo(metadata: Metadata) {
     manifest.readme,
     ...Object.values(tags).map((v) => metadata.versions[v]?.readme),
   ].find(hasReadme);
-  return { version, publisher: manifest._npmUser?.name, repo, home, readme };
+  const user = manifest._npmUser;
+  const maintainers = [
+    ...new Set(
+      (metadata.maintainers ?? manifest.maintainers ?? [])
+        .map((m) => m?.name)
+        .filter(
+          (n): n is string => typeof n === "string" && validName(n, "user"),
+        ),
+    ),
+  ];
+  const credit = manifest.author ?? metadata.author;
+  const author =
+    typeof credit === "string"
+      ? credit.split(/[<(]/, 1)[0].trim()
+      : credit?.name;
+  const service = user?.trustedPublisher?.id;
+  return {
+    version,
+    author,
+    publisher: user?.name,
+    service,
+    maintainers,
+    branches: dependencyBranches(manifest),
+    repo,
+    home,
+    readme,
+  };
 }
 
 export type Manager = "npm" | "yarn" | "pnpm";

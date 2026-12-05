@@ -1,14 +1,17 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light;
-  --ink: #182e2b;
-  --muted: #506662;
-  --accent: #006857;
-  --line: #cbd8d3;
-  --paper: #fff;
-  --ground: #f5f7f3;
+  color-scheme: dark;
+  --ink: #edf3ec;
+  --muted: #afc3b9;
+  --accent: #9ae2bb;
+  --line: #355247;
+  --paper: #14271f;
+  --ground: #0c1914;
   --deep: #102f2b;
+  --raised: #223e32;
+  --gain: #83dfa7;
+  --loss: #fa999e;
   --mint: #b3ead0;
   --radius: 14px;
   font:
@@ -45,7 +48,7 @@ a:hover {
   text-decoration-thickness: 2px;
 }
 :focus-visible {
-  outline: 3px solid #177fd1;
+  outline: 3px solid #efc880;
   outline-offset: 3px;
 }
 .skip {
@@ -53,7 +56,7 @@ a:hover {
   top: 0;
   left: 1rem;
   padding: 0.65rem;
-  background: white;
+  background: var(--paper);
   z-index: 20;
   transform: translateY(-120%);
 }
@@ -279,9 +282,9 @@ input[type="search"] {
   width: 100%;
   min-width: 0;
   color: var(--ink);
-  border: 1px solid #829b93;
+  border: 1px solid #698478;
   border-radius: 7px;
-  background: #fff;
+  background-color: var(--ground);
   padding: 0.65rem;
   min-height: 44px;
   font-size: 1rem;
@@ -289,7 +292,7 @@ input[type="search"] {
 select {
   appearance: none;
   padding-inline-end: 2.6rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2336554a' stroke-width='1.7'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23bdd2c7' stroke-width='1.7'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-size: 1.1rem;
   background-position: right 0.85rem center;
@@ -306,7 +309,7 @@ button,
   justify-content: center;
   gap: 0.7rem;
   background: var(--accent);
-  color: white;
+  color: var(--ground);
   padding: 0.6rem 1.1rem;
   border: 0;
   border-radius: 7px;
@@ -317,7 +320,7 @@ button,
 }
 button:hover,
 .button:hover {
-  background: #004d40;
+  background: #c0f2d5;
 }
 summary {
   cursor: pointer;
@@ -351,7 +354,7 @@ summary {
 }
 .examples a,
 .links a {
-  background: #edf4ef;
+  background: var(--raised);
 }
 .examples a:hover,
 .links a:hover,
@@ -375,7 +378,7 @@ summary {
 }
 .byline code,
 .count {
-  background: #e0ece4;
+  background: var(--raised);
   border-radius: 0.35rem;
   padding: 0.12rem 0.5rem;
 }
@@ -406,7 +409,7 @@ summary {
   align-items: center;
 }
 .periods a[aria-current="page"] {
-  color: white;
+  color: var(--ground);
   background: var(--accent);
 }
 .chart {
@@ -464,12 +467,6 @@ td {
   font-size: 0.875rem;
   color: var(--accent);
 }
-.readme .markdown-body {
-  margin-top: 1rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--line);
-  overflow-wrap: anywhere;
-}
 .markdown-body pre,
 .markdown-body table {
   max-width: 100%;
@@ -486,7 +483,7 @@ td {
 .avatar {
   flex: none;
   border-radius: 20px;
-  background: #d8e9de;
+  background: var(--raised);
 }
 .summary {
   justify-content: space-between;
@@ -571,4 +568,144 @@ td {
   footer .bar {
     flex-wrap: wrap;
   }
+}
+
+.market {
+  margin-block: 1.2rem;
+  padding: clamp(0.85rem, 2vw, 1.4rem);
+  border: 1px solid var(--line);
+  background: var(--ground);
+  border-radius: 10px;
+}
+.market-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+}
+.market-symbol,
+.market-change strong,
+.plot-scale,
+.plot-cursor span,
+.plot-dates {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.market-symbol {
+  font-size: 0.81rem;
+  color: var(--mint);
+  overflow-wrap: anywhere;
+}
+.market-head h3 {
+  margin-top: 0.35rem;
+  font-size: 1rem;
+}
+.market-change {
+  display: grid;
+  justify-items: end;
+  margin-left: auto;
+}
+.market-change strong {
+  font-size: clamp(1.2rem, 3vw, 1.7rem);
+  line-height: 1.2;
+}
+.market-change small,
+.plot-note,
+.plot-scale,
+.plot-dates {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.gain {
+  color: var(--gain);
+}
+.loss {
+  color: var(--loss);
+}
+.flat {
+  color: var(--muted);
+}
+.stock-plot {
+  margin: 1.1rem 0 0.55rem;
+}
+.plot-frame {
+  display: flex;
+  align-items: stretch;
+  gap: 0.55rem;
+}
+.plot-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-block: 1rem 0.7rem;
+  min-width: 3.4em;
+  text-align: right;
+}
+.plot-frame svg,
+.aggregate-line {
+  display: block;
+  width: 100%;
+  height: clamp(9rem, 17vw, 13rem);
+  min-width: 0;
+}
+.grid-line {
+  stroke: var(--line);
+  stroke-dasharray: 3 5;
+}
+.crosshair {
+  stroke: var(--muted);
+  opacity: 0.5;
+  stroke-dasharray: 2 4;
+}
+.plot-dates,
+.plot-cursor {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  align-items: center;
+}
+.plot-dates {
+  margin-left: 4em;
+}
+.plot-cursor {
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  padding-top: 0.55rem;
+  margin-top: 0.65rem;
+}
+.plot-cursor span {
+  font-size: 0.8rem;
+  color: var(--ink);
+}
+.plot-cursor input {
+  accent-color: var(--mint);
+  max-width: 100%;
+  width: 6.5rem;
+  min-height: 24px;
+}
+.aggregate-line {
+  color: var(--mint);
+}
+.csv-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.cdn-stats {
+  margin-top: 0.75rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--line);
+}
+.cdn-stats summary {
+  color: var(--accent);
+  padding: 0.45rem 0;
+}
+.cdn-stats table,
+.stock-plot table {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
 }

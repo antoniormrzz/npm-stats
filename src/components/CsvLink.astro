@@ -1,0 +1,18 @@
+---
+import { ArrowDownTrayIcon } from "@heroicons/react/24/outline";
+interface Props {
+  csv: string;
+  filename: string;
+  label: string;
+}
+const { csv, filename, label } = Astro.props;
+---
+
+<a
+  class="csv-link"
+  download={filename.replaceAll("/", "-")}
+  href={"data:text/csv;charset=utf-8," + encodeURIComponent(csv)}
+>
+  <ArrowDownTrayIcon aria-hidden="true" width={16} height={16} />
+  {label}
+</a>

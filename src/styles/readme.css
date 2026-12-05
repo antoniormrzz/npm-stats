@@ -282,11 +282,28 @@ pre[class*="language-"] > code[class*="language-"] {
   z-index: 0;
 }
 
-/* The README follows GitHub's system theme, including its page background. */
-@media (prefers-color-scheme: dark) {
-  .readme .markdown-body {
-    color-scheme: dark;
-    padding: clamp(1rem, 2vw, 2rem);
-    border-radius: 0.5rem;
-  }
+/* Keep the published document on the same surface in both OS themes. */
+.readme.markdown-body {
+  background: var(--deep);
+  color: var(--ink);
+  font-family: inherit;
+  margin-top: 1.4rem;
+  overflow-wrap: anywhere;
+}
+.readme.markdown-body a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.readme.markdown-body :is(h1, h2, td, th, blockquote) {
+  border-color: var(--line);
+}
+.readme.markdown-body :is(pre, table tr:nth-child(2n)) {
+  background-color: var(--ground);
+}
+.readme.markdown-body table tr,
+.readme.markdown-body img {
+  background-color: transparent;
+}
+.readme.markdown-body :is(blockquote, figcaption) {
+  color: var(--muted);
 }

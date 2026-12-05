@@ -1,4 +1,9 @@
 ---
+import CsvLink from "../../components/CsvLink.astro";
+import Dependencies from "../../components/Dependencies.astro";
+import CdnHits from "../../components/CdnHits";
+import Market from "../../components/Market";
+import { buckets, packageCsv } from "../../domain/statistics";
 import Layout from "../../layouts/Layout.astro";
 import Failure from "../../components/Failure.astro";
 import Install from "../../components/Install";
@@ -10,10 +15,9 @@ import {
   periodOf,
   detailUrl,
   downloadTotal,
-  displaySeries,
   countLabel,
 } from "../../domain/packages";
-import { getPackage, Missing } from "../../server/npm";
+import { downloadsApi, getPackage, Missing } from "../../server/npm";
 const name = nameFromPath(Astro.url.pathname, "package");
 const period = periodOf(Astro.url.searchParams.get("period"));
 let data;
@@ -23,7 +27,8 @@ try {
 } catch (error) {
   Astro.response.status = error instanceof Missing ? 404 : 502;
 }
-const series = displaySeries(data?.series ?? [], period);
+const rows = data?.range ? buckets(data.series, period, data.range) : [];
+const series = rows.map((p) => ({ day: p.start, downloads: p.downloads }));
 const yearly = period === "last-year";
 const title = data
   ? "npm Download Statistics for " +
@@ -48,12 +53,28 @@ const description =
         <h1>{name}</h1>
         <div class="byline">
           <code>v{data.version}</code>
+          {data.author && <span>By {data.author}</span>}
           {data.publisher && (
             <span>
-              Published by{" "}
-              <a href={detailUrl("user", data.publisher, period)}>
-                @{data.publisher}
-              </a>
+              {data.service ? "Published via " : "Published by "}
+              {data.service || !data.maintainers.includes(data.publisher) ? (
+                data.publisher
+              ) : (
+                <a href={detailUrl("user", data.publisher, period)}>
+                  @{data.publisher}
+                </a>
+              )}
+            </span>
+          )}
+          {data.maintainers.length > 0 && (
+            <span>
+              Maintained by{" "}
+              {data.maintainers.map((m, i) => (
+                <>
+                  {i > 0 && ", "}
+                  <a href={detailUrl("user", m, period)}>@{m}</a>
+                </>
+              ))}
             </span>
           )}
         </div>
@@ -72,6 +93,17 @@ const description =
             {downloadTotal(data.series).toLocaleString("en-US")}
           </strong>
           <Periods kind="package" {name} {period} />
+          {data.range && (
+            <Market
+              client:visible
+              {name}
+              names={[name]}
+              api={downloadsApi}
+              initial={data.series}
+              range={data.range}
+              {period}
+            />
+          )}
           {period !== "last-day" && (
             <>
               <Chart client:only="react" {name} {series} {period} />
@@ -94,7 +126,10 @@ const description =
                     {series.map((p) => (
                       <tr>
                         <td>{countLabel(p.day, period)}</td>
-                        <td>{p.downloads.toLocaleString("en-US")}</td>
+                        <td>
+                          {p.downloads?.toLocaleString("en-US") ??
+                            "Unavailable"}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -102,21 +137,27 @@ const description =
               </details>
             </>
           )}
+          {data.range && (yearly || period === "last-month") && (
+            <CsvLink
+              csv={packageCsv(rows, period)}
+              filename={name + "-" + period + "-" + data.range.end + ".csv"}
+              label="Download CSV"
+            />
+          )}
+          <CdnHits client:visible {name} {period} />
         </section>
         <Install client:load {name} />
       </div>
-      <section class="panel readme">
-        <h2>README</h2>
-        <div class="markdown-body">
-          {data.readme ? (
-            <Readme text={data.readme} repo={data.repo} />
-          ) : data.home ? (
-            <a href={data.home}>Visit homepage</a>
-          ) : (
-            <p>No readme available</p>
-          )}
-        </div>
+      <section class="panel readme markdown-body" aria-label="Package README">
+        {data.readme ? (
+          <Readme text={data.readme} repo={data.repo} />
+        ) : data.home ? (
+          <a href={data.home}>Visit homepage</a>
+        ) : (
+          <p>No readme available</p>
+        )}
       </section>
+      <Dependencies {name} {period} branches={data.branches} />
     </>
   ) : (
     <Failure kind="Package" status={Astro.response.status ?? 502} />
