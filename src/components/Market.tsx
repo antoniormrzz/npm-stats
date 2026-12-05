@@ -108,7 +108,7 @@ export default function Market({
           period={period}
           name={name}
           previous={previous}
-          showLine={!initial}
+          showCounts={!initial}
         />
       ) : (
         !failed && <p className="muted">Loading download history…</p>

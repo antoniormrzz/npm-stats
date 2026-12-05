@@ -1,4 +1,3 @@
-import { buckets, trendBuckets } from "./statistics.ts";
 import {
   dependencyBranches,
   type ManifestDependencies,
@@ -58,14 +57,6 @@ const monthFormat = new Intl.DateTimeFormat("en-US", {
 });
 export function countLabel(day: string, period: Period) {
   return period === "last-year" ? monthFormat.format(new Date(day)) : day;
-}
-export function displaySeries(series: Download[], period: Period) {
-  if (period !== "last-year" || !series.length) return series;
-  const range = { start: series[0].day, end: series[series.length - 1].day };
-  return trendBuckets(buckets(series, period, range), period).map((row) => ({
-    day: row.start,
-    downloads: row.downloads,
-  }));
 }
 export function hasReadme(text: unknown): text is string {
   return (

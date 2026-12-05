@@ -15,13 +15,13 @@ export default function StockPlot({
   rows: allRows,
   period,
   name,
-  showLine,
+  showCounts,
   previous,
 }: {
   rows: Bucket[];
   period: Period;
   name: string;
-  showLine: boolean;
+  showCounts: boolean;
   previous?: number;
 }) {
   const rows = trendBuckets(allRows, period);
@@ -51,11 +51,6 @@ export default function StockPlot({
     (r.downloads === null
       ? "Unavailable"
       : r.downloads.toLocaleString("en-US") + " downloads");
-  const line = bars
-    .map((b, i) =>
-      b ? (i && bars[i - 1] ? "L" : "M") + x(i) + " " + y(b.close) : "",
-    )
-    .join(" ");
   return (
     <figure className="stock-plot">
       {canPlot ? (
@@ -172,25 +167,9 @@ export default function StockPlot({
           {describe(partial)}
         </p>
       )}
-      {showLine && (
+      {showCounts && (
         <details className="data-table">
-          <summary>Compare line chart and counts</summary>
-          {canPlot && (
-            <svg
-              className="aggregate-line"
-              viewBox="0 0 600 155"
-              preserveAspectRatio="none"
-              role="img"
-              aria-label="Combined package download history"
-            >
-              <path
-                d={line}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              />
-            </svg>
-          )}
+          <summary>View download counts</summary>
           <table>
             <thead>
               <tr>

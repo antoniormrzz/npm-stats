@@ -50,7 +50,7 @@ test("built server, metadata, sitemap, caching and registry errors", async ({
 test("lookup, period navigation, chart, install controls and clipboard", async ({
   page,
   context,
-}, info) => {
+}) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
   await page.getByLabel("Search by").selectOption("package");
@@ -58,13 +58,9 @@ test("lookup, period navigation, chart, install controls and clipboard", async (
   await page.getByRole("button", { name: "Search" }).click();
   await expect(page).toHaveURL(/%40demo%2Ftool\?period=last-month/i);
   await expect(page.getByRole("heading", { name: "@demo/tool" })).toBeVisible();
-  await expect(page.locator(".chart svg").first()).toBeVisible();
-  if (info.project.name === "desktop") {
-    await page.locator(".chart svg").first().hover();
-    await expect(page.locator(".MuiChartsTooltip-root")).toBeVisible();
-  }
+  await expect(page.locator(".stock-plot svg").first()).toBeVisible();
   await page.getByRole("link", { name: "Daily", exact: true }).click();
-  await expect(page.locator(".chart")).toHaveCount(0);
+  await expect(page.locator(".stock-plot")).toBeVisible();
   await page.getByLabel("Package manager").selectOption("yarn");
   await page.getByLabel("Workspace").check();
   await expect(page.locator(".command code")).toContainText(

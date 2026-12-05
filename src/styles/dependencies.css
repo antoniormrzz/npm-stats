@@ -1,0 +1,256 @@
+.dependency-view {
+  margin-top: 1.4rem;
+}
+.view-controls,
+.dep-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  padding: 0.18rem;
+}
+.view-controls button,
+.dep-tools button {
+  background: transparent;
+  color: var(--muted);
+  min-height: 38px;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.85rem;
+}
+.view-controls button[aria-pressed="true"],
+.dep-tools button:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+.dependency-list {
+  display: grid;
+  gap: 1.2rem;
+  margin-top: 1rem;
+}
+.dependency-list small,
+.dep-legend b {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.dependency-list li,
+.overflow-links {
+  overflow-wrap: anywhere;
+}
+.dependency-list li small {
+  margin-left: 0.5em;
+}
+.dep-dialog {
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0;
+  width: min(32rem, calc(100% - 2rem));
+  max-height: min(24rem, 80dvh);
+}
+.dep-dialog::backdrop {
+  background: #05080dc4;
+}
+.dep-dialog-body {
+  padding: 1rem;
+}
+.dep-dialog h3 {
+  font-size: 1rem;
+}
+.dep-dialog button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  font-size: 1.35rem;
+}
+.overflow-links p {
+  line-height: 2;
+  margin: 0.5rem 0 0;
+}
+.overflow-links a {
+  margin-inline-end: 0.7rem;
+  display: inline-block;
+  max-width: 100%;
+}
+.dep-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem 1.1rem;
+  flex-wrap: wrap;
+  margin: 1.2rem 0 0.65rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.dep-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.dep-legend span::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #829ec3;
+}
+.dep-legend .peers::before {
+  background: #ac93bd;
+}
+.dep-canvas {
+  height: clamp(25rem, 55vh, 35rem);
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  overflow: hidden;
+  background: var(--ground);
+}
+.dep-canvas .react-flow {
+  --xy-background-color: var(--ground);
+  --xy-attribution-background-color: var(--paper);
+  --xy-edge-stroke-width: 1.6;
+}
+.dep-canvas .react-flow__attribution a {
+  color: var(--muted);
+}
+.dep-canvas .dep-edge.runtime path {
+  stroke: #607b9e;
+}
+.dep-canvas .dep-edge.peers path {
+  stroke: #8d759c;
+  stroke-dasharray: 6 3;
+}
+.dep-node {
+  --wire: #829ec3;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0.55rem 0.85rem;
+  box-sizing: border-box;
+  background: #141d29;
+  border: 1px solid #47586f;
+  border-radius: 9px;
+  color: var(--ink);
+  box-shadow: 0 4px 14px #0003;
+  line-height: 1.18;
+}
+.dep-node.peers {
+  --wire: #b39ac3;
+  border-color: #5b4c67;
+  background: #201c28;
+}
+.dep-node.root {
+  --wire: #b1bfd2;
+  gap: 0.55rem;
+  background: #202b39;
+  border-color: #75869e;
+}
+.dep-cube {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  color: var(--highlight);
+}
+.dep-node a,
+.dep-node strong {
+  color: var(--ink);
+  font-size: 0.91rem;
+  font-weight: 650;
+  display: block;
+  overflow-wrap: anywhere;
+}
+.dep-node a {
+  width: fit-content;
+  text-decoration: none;
+}
+.dep-node a:hover,
+.dep-node a:focus-visible {
+  text-decoration: underline;
+}
+.dep-node small {
+  display: block;
+  font:
+    0.72rem/1.3 ui-monospace,
+    monospace;
+  color: var(--muted);
+  margin: 0.18rem 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dep-node strong,
+.dep-node a {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.dep-node > div,
+.dep-label {
+  min-width: 0;
+}
+.dep-node button {
+  background: transparent;
+  color: var(--ink);
+  padding: 0;
+  font-size: 0.9rem;
+  min-height: 40px;
+}
+.dep-canvas .react-flow__handle {
+  width: 7px;
+  height: 7px;
+  background: var(--wire);
+  border: 1px solid var(--ground);
+  pointer-events: none;
+}
+.dep-canvas .react-flow__node:focus-visible,
+.dep-canvas .react-flow__node.selected .dep-node {
+  outline: 2px solid var(--highlight);
+  outline-offset: 2px;
+}
+.dep-tools {
+  position: absolute;
+  left: 0.65rem;
+  bottom: 0.65rem;
+  z-index: 5;
+  box-shadow: 0 4px 18px #0005;
+}
+.dep-tools button {
+  height: 38px;
+  width: 38px;
+  padding: 0.55rem;
+}
+.dep-tools svg {
+  width: 18px;
+  height: 18px;
+}
+.dep-tools span {
+  min-width: 3.1em;
+  text-align: center;
+  color: var(--muted);
+  font:
+    0.78rem ui-monospace,
+    monospace;
+}
+.dep-tools button:disabled {
+  opacity: 0.45;
+}
+@media (max-width: 40rem) {
+  .dep-canvas {
+    margin-inline: -0.5rem;
+    height: clamp(23rem, 58svh, 31rem);
+  }
+}
+
+.dep-legend small {
+  margin-inline-start: auto;
+  font-size: 0.75rem;
+}
+@media (max-width: 40rem) {
+  .dep-legend small {
+    flex-basis: 100%;
+    margin: 0;
+  }
+}

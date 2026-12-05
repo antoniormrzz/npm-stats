@@ -15,34 +15,38 @@ test("trusted publisher, bounded dependency flow and persistent accessible list"
     "href",
     /\/user\/vitebot/,
   );
-  const widget = page.locator("dependency-view");
-  await expect(widget.getByRole("button", { name: "Graph" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  const runtime = widget.getByRole("region", { name: "Runtime dependencies" });
-  await expect(runtime.locator("li > a")).toHaveCount(9);
-  const overflow = runtime.locator("summary");
-  await overflow.click();
-  await expect(runtime.locator(".overflow-links a")).toHaveCount(200);
+  const widget = page.locator(".dependency-view");
+  await widget.scrollIntoViewIfNeeded();
   await expect(
-    runtime.getByText("6 additional dependencies beyond the display limit."),
+    widget.getByRole("button", { name: "Graph", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const runtime = widget.locator(".dep-node.runtime");
+  await expect(runtime.getByRole("link")).toHaveCount(9);
+  const overflow = runtime.getByRole("button", {
+    name: "206 more runtime dependencies",
+  });
+  const dialog = page.getByRole("dialog");
+  await overflow.click();
+  await expect(dialog.getByRole("link")).toHaveCount(200);
+  await expect(
+    dialog.getByText("6 additional dependencies beyond the display limit."),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(overflow).toBeFocused();
-  const peers = widget.getByRole("region", { name: "Peer dependencies" });
-  await expect(peers.locator("li > a")).toHaveCount(3);
+  const peers = widget.locator(".dep-node.peers");
+  await expect(peers.getByRole("link")).toHaveCount(3);
   await expect(
     peers.getByRole("link", { name: /@demo\/tool/ }),
   ).toHaveAttribute("href", /%40demo%2Ftool/);
   await expect(peers.getByText(/optional/)).toBeVisible();
-  await peers.locator("summary").click();
-  await expect(peers.locator(".overflow-links a")).toBeVisible();
-  const bounds = await peers.locator(".overflow-links").boundingBox();
+  await peers.getByRole("button", { name: "1 more peer dependencies" }).click();
+  await expect(dialog.getByRole("link")).toBeVisible();
+  const bounds = await dialog.boundingBox();
   expect(bounds!.x).toBeGreaterThanOrEqual(0);
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(
     page.viewportSize()!.width,
   );
+  await dialog.getByRole("button", { name: "Close dependency list" }).click();
   await widget.getByRole("button", { name: "List" }).click();
   await page.reload();
   await expect(widget.getByRole("button", { name: "List" })).toHaveAttribute(
@@ -72,7 +76,7 @@ test("exports follow the displayed range, and missing upstream counts leave the 
   expect(rows).toHaveLength(51);
   expect(rows[1]).toBe("1,item-0,2026-01-01,2026-01-03,60");
   await expect(page.locator(".stock-plot").first()).toBeVisible();
-  await page.getByText("Compare line chart and counts").click();
+  await page.getByText("View download counts").click();
   await expect(page.locator(".stock-plot tbody tr").last()).toContainText(
     "1,500",
   );
@@ -123,7 +127,8 @@ test("stock inspection, responsive layout and on-demand CDN usage", async ({
   expect(cdn).toBe(1);
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto("/package/vite");
-  await page.locator(".peers summary").click();
+  await page.locator(".dependency-view").scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "1 more peer dependencies" }).click();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -135,4 +140,112 @@ test("stock inspection, responsive layout and on-demand CDN usage", async ({
   expect(
     result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
   ).toEqual([]);
+});
+
+test("dependency canvas moves nodes and edges, pans, zooms, fits and resets", async ({
+  page,
+}) => {
+  // D3 detects available touch input when it mounts the canvas.
+  const cdp =
+    test.info().project.name === "mobile"
+      ? await page.context().newCDPSession(page)
+      : undefined;
+  if (cdp)
+    await cdp.send("Emulation.setTouchEmulationEnabled", {
+      enabled: true,
+      maxTouchPoints: 2,
+    });
+  await page.goto("/package/%40angular%2Fmaterial");
+  const graph = page.locator(".dependency-view");
+  await graph.scrollIntoViewIfNeeded();
+  const pane = graph.locator(".react-flow__pane");
+  const node = graph.locator('.react-flow__node[data-id="runtime-0"]');
+  const link = node.getByRole("link", { name: "tslib" });
+  const edge = graph.locator(
+    '[data-id="edge-runtime-0"] .react-flow__edge-path',
+  );
+  const viewport = graph.locator(".react-flow__viewport");
+  await expect(edge).toHaveAttribute("d", /^M/);
+  const position = () =>
+    node.evaluate((el) => (el as HTMLElement).style.transform);
+  const start = await position();
+  const originalPath = await edge.getAttribute("d");
+  const center = await link.boundingBox();
+  if (!center) throw Error("Missing canvas link");
+  const drag = async (x: number, y: number, dx: number, dy: number) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 8 });
+    await page.mouse.up();
+  };
+  await drag(center.x + center.width / 2, center.y + center.height / 2, 24, 20);
+  await expect.poll(position).not.toBe(start);
+  await expect(edge).not.toHaveAttribute("d", originalPath!);
+  await expect(page).toHaveURL(/angular%2Fmaterial/i);
+  const beforePan = await viewport.getAttribute("style");
+  const bounds = await pane.boundingBox();
+  if (!bounds) throw Error("Missing canvas");
+  await drag(bounds.x + 12, bounds.y + 15, 26, 24);
+  await expect(viewport).not.toHaveAttribute("style", beforePan!);
+  const zoom = graph.getByLabel("Zoom level");
+  const beforeWheel = parseInt((await zoom.textContent())!);
+  await page.mouse.move(bounds.x + 45, bounds.y + 45);
+  await page.mouse.wheel(0, -140);
+  await expect
+    .poll(async () => parseInt((await zoom.textContent())!))
+    .toBeGreaterThan(beforeWheel);
+  await graph.getByRole("button", { name: "Fit graph" }).click();
+  const beforeZoom = parseInt((await zoom.textContent())!);
+  await graph.getByRole("button", { name: "Zoom in" }).click();
+  await expect
+    .poll(async () => parseInt((await zoom.textContent())!))
+    .toBeGreaterThan(beforeZoom);
+  await graph.getByRole("button", { name: "Reset layout" }).click();
+  await expect.poll(position).toBe(start);
+  await node.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(position).not.toBe(start);
+  const audit = await new AxeBuilder({ page })
+    .include(".dependency-view")
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  expect(
+    audit.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
+  ).toEqual([]);
+  if (cdp) {
+    const pinchStart = parseInt((await zoom.textContent())!);
+    await pane.scrollIntoViewIfNeeded();
+    const area = await pane.boundingBox();
+    if (!area) throw Error("Missing touch canvas");
+    const x = area.x + area.width / 2,
+      y = area.y + 40;
+    const fingers = (spread: number) => [
+      { x: x - spread, y, id: 1 },
+      { x: x + spread, y, id: 2 },
+    ];
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: fingers(20),
+    });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: fingers(36),
+    });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: fingers(50),
+    });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect
+      .poll(async () => parseInt((await zoom.textContent())!))
+      .toBeGreaterThan(pinchStart);
+    await cdp.detach();
+    await graph.getByRole("button", { name: "Fit graph" }).click();
+  }
+  await link.click();
+  await expect(page).toHaveURL(/\/package\/tslib/);
 });

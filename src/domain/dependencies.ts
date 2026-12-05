@@ -43,3 +43,43 @@ export function dependencyBranches(manifest: ManifestDependencies) {
     })
     .filter((branch) => branch.total > 0);
 }
+
+export type DependencyBranch = ReturnType<typeof dependencyBranches>[number];
+
+// Keep the two dependency kinds on different wings where possible.
+// Split a busy wing so a package with nine runtime dependencies still fits.
+export function dependencyLayout(
+  branches: DependencyBranch[],
+  compact: boolean,
+) {
+  const items = branches.flatMap((branch) => {
+    const leaves = branch.nodes
+      .slice(0, branch.shown)
+      .map((dep, index) => ({ branch, dep, index }));
+    return branch.total > branch.shown
+      ? [...leaves, { branch, dep: null, index: branch.shown }]
+      : leaves;
+  });
+  const runtime = items.filter((item) => item.branch.type === "runtime").length;
+  const half = Math.ceil(items.length / 2);
+  const split =
+    runtime && runtime < items.length && items.length <= 7
+      ? runtime
+      : runtime && runtime < items.length
+        ? Math.max(half - 1, Math.min(half + 1, runtime))
+        : half;
+  return items.map((item, index) => {
+    const left = index < split;
+    const count = left ? split : items.length - split;
+    const row = left ? index : index - split;
+    const side = left ? -1 : 1;
+    return {
+      ...item,
+      left,
+      position: {
+        x: side * (compact ? 105 : 272),
+        y: compact ? 120 + row * 88 : (row - (count - 1) / 2) * 88,
+      },
+    };
+  });
+}

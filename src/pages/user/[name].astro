@@ -144,13 +144,19 @@ const description =
               <h3>
                 <a href={detailUrl("package", pkg, period)}>{pkg}</a>
               </h3>
-              <CardStats
-                client:visible
-                api={downloadsApi}
-                name={pkg}
-                measured={measured.get(pkg)}
-                {period}
-              />
+              {measured.has(pkg) ? (
+                <p>
+                  Total downloads:{" "}
+                  <strong>{measured.get(pkg)!.toLocaleString("en-US")}</strong>
+                </p>
+              ) : (
+                <CardStats
+                  client:visible
+                  api={downloadsApi}
+                  name={pkg}
+                  {period}
+                />
+              )}
             </li>
           ))}
         </ul>

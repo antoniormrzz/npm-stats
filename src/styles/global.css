@@ -412,10 +412,6 @@ summary {
   color: var(--ink);
   background: #2c394b;
 }
-.chart {
-  width: 100%;
-  min-width: 0;
-}
 .data-table {
   margin-top: 0.4rem;
 }
@@ -642,8 +638,7 @@ td {
   min-width: 3.4em;
   text-align: right;
 }
-.plot-frame svg,
-.aggregate-line {
+.plot-frame svg {
   display: block;
   width: 100%;
   height: clamp(9rem, 17vw, 13rem);
@@ -683,9 +678,6 @@ td {
   max-width: 100%;
   width: 6.5rem;
   min-height: 24px;
-}
-.aggregate-line {
-  color: var(--highlight);
 }
 .csv-link {
   display: inline-flex;

@@ -1,19 +1,13 @@
 ---
 import CsvLink from "../../components/CsvLink.astro";
-import Dependencies from "../../components/Dependencies.astro";
+import Dependencies from "../../components/Dependencies";
 import CdnHits from "../../components/CdnHits";
 import Market from "../../components/Market";
-import {
-  buckets,
-  packageCsv,
-  trendBuckets,
-  isPartialMonth,
-} from "../../domain/statistics";
+import { buckets, packageCsv, isPartialMonth } from "../../domain/statistics";
 import Layout from "../../layouts/Layout.astro";
 import Failure from "../../components/Failure.astro";
 import Install from "../../components/Install";
 import Periods from "../../components/Periods.astro";
-import Chart from "../../components/Chart";
 import Readme from "../../components/Readme";
 import {
   nameFromPath,
@@ -33,10 +27,6 @@ try {
   Astro.response.status = error instanceof Missing ? 404 : 502;
 }
 const rows = data?.range ? buckets(data.series, period, data.range) : [];
-const series = trendBuckets(rows, period).map((p) => ({
-  day: p.start,
-  downloads: p.downloads,
-}));
 const yearly = period === "last-year";
 const title = data
   ? "npm Download Statistics for " +
@@ -114,9 +104,6 @@ const description =
           )}
           {period !== "last-day" && (
             <>
-              {series.length > 0 && (
-                <Chart client:only="react" {name} {series} {period} />
-              )}
               <details class="data-table">
                 <summary>View {yearly ? "monthly" : "daily"} counts</summary>
                 <table>
@@ -170,7 +157,9 @@ const description =
           <p>No readme available</p>
         )}
       </section>
-      <Dependencies {name} {period} branches={data.branches} />
+      {data.branches.length > 0 && (
+        <Dependencies client:visible {name} {period} branches={data.branches} />
+      )}
     </>
   ) : (
     <Failure kind="Package" status={Astro.response.status ?? 502} />

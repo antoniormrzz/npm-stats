@@ -23,11 +23,14 @@ for (const { name, branch, visible, more } of examples) {
         timeout: 5000,
       });
       expect(res?.status()).toBe(200);
-      const widget = page.locator("dependency-view");
-      const group = widget.locator("." + branch);
-      await expect(group.locator("li > a")).toHaveCount(visible);
-      const toggle = group.locator("summary");
-      await expect(toggle).toHaveText(more + " more");
+      const widget = page.locator(".dependency-view");
+      await widget.scrollIntoViewIfNeeded();
+      const group = widget.locator(".dep-node." + branch);
+      await expect(group.getByRole("link")).toHaveCount(visible);
+      const toggle = group.getByRole("button");
+      await expect(toggle).toHaveAccessibleName(
+        new RegExp("^" + more + " more"),
+      );
       const requests: string[] = [];
       page.on("request", (req) => {
         if (
@@ -37,7 +40,7 @@ for (const { name, branch, visible, more } of examples) {
           requests.push(req.url());
       });
       await toggle.click({ timeout: 2000 });
-      const overflow = group.locator(".overflow-links");
+      const overflow = page.getByRole("dialog");
       await expect(overflow).toBeVisible({ timeout: 2000 });
       await expect(overflow.getByRole("link")).toHaveCount(Math.min(200, more));
       if (more > 200)
@@ -109,7 +112,7 @@ for (const path of ["/package/bower", "/user/annual-example"]) {
           ),
         ).toContain("2026-12,2026-12-01,2026-12-03,");
       } else {
-        await chart.getByText("Compare line chart and counts").click();
+        await chart.getByText("View download counts").click();
         await expect(chart.locator("tbody tr").last()).toContainText(
           "2026-12-03 (partial month)",
         );
