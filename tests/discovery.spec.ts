@@ -422,6 +422,11 @@ test("a matched maintainer credit appears under the handle and is shared across 
     await expect(name).toHaveText("Andrey Sitnik");
     const heading = (await page.locator(".maintainer h1").boundingBox())!;
     const subtitle = (await name.boundingBox())!;
+    const avatar = (await page.locator(".maintainer .avatar").boundingBox())!;
+    const badge = (await page.locator(".maintainer .reach-shield").boundingBox())!;
+    expect(Math.abs(avatar.y - heading.y)).toBeLessThan(1);
+    expect(Math.abs(avatar.y + avatar.height - subtitle.y - subtitle.height)).toBeLessThan(1);
+    expect(Math.abs(badge.y + badge.height / 2 - heading.y - heading.height / 2)).toBeLessThan(1);
     expect(subtitle.y).toBeGreaterThanOrEqual(heading.y + heading.height);
     expect(Math.abs(subtitle.x - heading.x)).toBeLessThan(1);
   }

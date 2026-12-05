@@ -470,43 +470,50 @@ td {
   overflow: auto;
 }
 .maintainer {
+  --heading-height: 1.1em;
+  --avatar-size: var(--heading-height);
+  --name-height: 1.25rem;
+  --name-gap: 0.125rem;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  justify-content: start;
-  align-items: start;
-  column-gap: 0.2em;
+  grid-template-columns: var(--avatar-size) minmax(0, 1fr);
+  align-items: center;
+  column-gap: clamp(0.65rem, 1vw, 1rem);
   font-size: clamp(1.6rem, 4vw, 2.875rem);
-  --identity-height: 1.2em;
+}
+.maintainer:has(.maintainer-name) {
+  --avatar-size: calc(var(--heading-height) + var(--name-gap) + var(--name-height));
 }
 .maintainer-heading {
   display: flex;
-  align-items: start;
-  gap: 0.2em;
+  align-items: flex-start;
+  gap: 0.14em;
 }
 .maintainer-name {
-  margin: 0.24rem 0 0;
+  margin: var(--name-gap) 0 0;
   color: var(--muted);
   font-size: 0.94rem;
-  line-height: 1.4;
+  line-height: var(--name-height);
   overflow-wrap: anywhere;
 }
 .maintainer h1 {
   min-width: 0;
   margin: 0;
   font-size: inherit;
-  line-height: 1.2;
+  line-height: var(--heading-height);
 }
 .maintainer .avatar {
-  width: var(--identity-height);
-  height: var(--identity-height);
+  display: block;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
   border-radius: 25%;
   background: var(--raised);
 }
 .maintainer .reach-badge {
   display: grid;
+  flex: none;
   place-items: center;
   min-width: 24px;
-  height: var(--identity-height);
+  height: var(--heading-height);
 }
 .maintainer .reach-shield {
   display: block;
@@ -526,6 +533,7 @@ td {
   color: var(--highlight);
 }
 .handle-prefix {
+  line-height: 1;
   font-size: 0.75em;
   font-weight: 550;
   letter-spacing: 0;
