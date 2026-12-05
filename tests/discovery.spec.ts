@@ -359,6 +359,9 @@ test("monthly reach includes scoped downloads, survives period switches, and exp
       name: "Monthly download tier: Wood",
     });
     await expect(badge).toHaveText("");
+    await expect(badge).toHaveCSS("border-top-width", "0px");
+    await badge.hover();
+    await expect(badge).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     const bounds = await page.locator(".maintainer").evaluate((el) => {
       const box = (s: string) => el.querySelector(s)!.getBoundingClientRect();
       const center = (s: string) => box(s).top + box(s).height / 2;

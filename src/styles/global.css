@@ -1210,6 +1210,8 @@ badge-tip:not([data-dismissed]):is(:hover, :focus-within) .badge-flyout {
   padding: 0;
 }
 .profile-actions .reach-badge {
+  border: 0;
+  background: transparent;
   cursor: help;
 }
 .profile-actions .reach-shield {
