@@ -252,12 +252,12 @@ test("compare packages on shared dates, and sort the maintainer listing by publi
 }) => {
   await page.goto("/package/demo");
   await page.getByRole("link", { name: "Compare packages" }).click();
-  await page.getByLabel("Second package").fill("gap");
+  await page.getByRole("textbox", { name: "Second package", exact: true }).fill("gap");
   await page.getByRole("button", { name: "Compare", exact: true }).click();
   await expect(page.getByRole("img", { name: /demo and gap/ })).toBeVisible();
   await page.getByLabel("Measure").selectOption("growth");
   await page.getByRole("button", { name: "Compare", exact: true }).click();
-  await page.getByText("Comparison values").click();
+  await page.getByRole("button", {name:"Comparison values"}).click();
   await expect(page.locator("tbody tr").nth(1)).toContainText("Unavailable");
   await page.goto("/user/sort-example");
   const profile = page

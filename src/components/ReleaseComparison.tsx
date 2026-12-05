@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowsRightLeftIcon, XMarkIcon } from "@heroicons/react/20/solid";
 import {
   releaseDiff,
+  releaseVersionError,
   type Catalog,
   type ReleaseGraph,
 } from "../domain/releases";
@@ -11,44 +12,38 @@ type Pair = { from: string; to: string };
 function VersionField({
   label,
   value,
-  versions,
+  error,
   change,
 }: {
   label: string;
   value: string;
-  versions: string[];
-  change: (v: string) => void;
+  error?: string;
+  change: (value: string) => void;
 }) {
-  const id = "versions-" + label;
-  const [filter, setFilter] = useState("");
-  const matches = versions.filter((v) => v.includes(filter)).slice(0, 12);
+  const id = "release-" + label;
   return (
-    <label>
-      {label}
+    <div className="version-field">
+      <label htmlFor={id}>{label}</label>
       <input
-        list={id}
+        id={id}
+        name={label}
         value={value}
-        required
         autoComplete="off"
+        autoCapitalize="none"
         spellCheck={false}
-        onFocus={(e) => {
-          e.target.select();
-          setFilter("");
-        }}
-        onChange={(e) => {
-          change(e.target.value);
-          setFilter(e.target.value);
-        }}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? id + "-error" : undefined}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => change(e.target.value)}
       />
-      <datalist id={id}>
-        {matches.map((v) => (
-          <option key={v} value={v} />
-        ))}
-      </datalist>
-    </label>
+      {error && (
+        <small className="field-error" id={id + "-error"}>
+          {error}
+        </small>
+      )}
+    </div>
   );
 }
-
 export default function ReleaseComparison({
   catalog,
   pair,
@@ -69,14 +64,14 @@ export default function ReleaseComparison({
   const dialog = useRef<HTMLDialogElement>(null);
   const original = useRef("");
   const [draft, setDraft] = useState(pair);
-  const [invalid, setInvalid] = useState("");
+  const [invalid, setInvalid] = useState<Partial<Pair>>({});
   const [result, setResult] = useState<{
     key: string;
     diff?: ReleaseGraph["diff"];
   }>();
   const key = JSON.stringify(pair);
   const versions = useMemo(
-    () => (catalog?.releases ?? []).map((r) => r.version).reverse(),
+    () => new Set(catalog?.releases.map((r) => r.version)),
     [catalog],
   );
   useEffect(() => {
@@ -156,28 +151,41 @@ export default function ReleaseComparison({
           className="release-pair"
           onSubmit={(e) => {
             e.preventDefault();
-            if (
-              !versions.includes(draft.from) ||
-              !versions.includes(draft.to)
-            ) {
-              setInvalid("Choose a published version for each release.");
+            const next = { from: draft.from.trim(), to: draft.to.trim() };
+            const errors = {
+              from: releaseVersionError(next.from, versions),
+              to: releaseVersionError(next.to, versions),
+            };
+            setInvalid(errors);
+            if (errors.from || errors.to) {
+              e.currentTarget
+                .querySelector<HTMLInputElement>(
+                  errors.from ? '[name="From"]' : '[name="To"]',
+                )
+                ?.focus();
               return;
             }
-            setInvalid("");
-            setPair({ ...draft });
+            setDraft(next);
+            setPair(next);
           }}
         >
           <VersionField
             label="From"
             value={draft.from}
-            versions={versions}
-            change={(from) => setDraft({ ...draft, from })}
+            error={invalid.from}
+            change={(from) => {
+              setDraft({ ...draft, from });
+              setInvalid({ ...invalid, from: undefined });
+            }}
           />
           <VersionField
             label="To"
             value={draft.to}
-            versions={versions}
-            change={(to) => setDraft({ ...draft, to })}
+            error={invalid.to}
+            change={(to) => {
+              setDraft({ ...draft, to });
+              setInvalid({ ...invalid, to: undefined });
+            }}
           />
           <button
             type="button"
@@ -185,7 +193,7 @@ export default function ReleaseComparison({
             title="Swap releases"
             onClick={() => {
               const next = { from: pair.to, to: pair.from };
-              setInvalid("");
+              setInvalid({});
               setDraft(next);
               setPair(next);
             }}
@@ -197,20 +205,19 @@ export default function ReleaseComparison({
           </button>
         </form>
         <p className="pair-status" role="status">
-          {invalid ||
-            pair.from +
-              " → " +
-              pair.to +
-              " · " +
-              (result?.key !== key
-                ? catalogFailed
-                  ? "Release history unavailable"
-                  : "Loading releases…"
-                : !diff
-                  ? "Release data unavailable"
-                  : !diff.total
-                    ? "Identical requirements"
-                    : diff.total + (diff.total === 1 ? " change" : " changes"))}
+          {pair.from +
+            " → " +
+            pair.to +
+            " · " +
+            (result?.key !== key
+              ? catalogFailed
+                ? "Release history unavailable"
+                : "Loading releases…"
+              : !diff
+                ? "Release data unavailable"
+                : !diff.total
+                  ? "Identical requirements"
+                  : diff.total + (diff.total === 1 ? " change" : " changes"))}
         </p>
         <div className="diff-list">
           {diff && diff.total > 200 && <p>First 200 of {diff.total} changes</p>}

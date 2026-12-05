@@ -10,7 +10,9 @@ test("Growth survives submission, replacing a package, reload and Back", async (
   await measure.selectOption("growth");
   await submit.click();
   await expect(measure).toHaveValue("growth");
-  await page.getByLabel("Second package").fill("replacement");
+  await page
+    .getByRole("textbox", { name: "Second package", exact: true })
+    .fill("replacement");
   await submit.click();
   await page.reload();
   await expect(page).toHaveURL(/mode=growth/);
@@ -43,7 +45,12 @@ test("five packages, shared URL, partial outage and removing a middle slot", asy
   await expect(add).toBeHidden();
   await compare.click();
   await expect(page.getByRole("heading", { name: "Growth" })).toBeVisible();
-  await expect(page.getByRole("status")).toContainText("absent");
+  await expect(
+    page.getByLabel("Fourth package", { exact: true }),
+  ).toHaveAttribute("aria-invalid", "true");
+  await expect(
+    page.getByLabel("Fourth package", { exact: true }),
+  ).toHaveAccessibleDescription("Download history not found.");
   await expect(page.locator(".compare-key a")).toHaveCount(4);
   await page.getByLabel("Fourth package", { exact: true }).fill(prefix + "4");
   await compare.click();
@@ -76,7 +83,16 @@ test("compare nonadjacent and reversed releases with a shareable URL", async ({
   await trigger.scrollIntoViewIfNeeded();
   await trigger.click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("From", { exact: true }).fill("1.1.0-beta.1");
+  const from = dialog.getByLabel("From", { exact: true });
+  await expect(from).not.toHaveAttribute("list", /.+/);
+  await from.fill("5.1.");
+  await dialog.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(from).toHaveAttribute("aria-invalid", "true");
+  await expect(from).toHaveAccessibleDescription(/full version/);
+  await from.fill("9.8.7");
+  await dialog.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(from).toHaveAccessibleDescription(/not published/);
+  await from.fill("1.1.0-beta.1");
   await dialog.getByRole("button", { name: "Compare", exact: true }).click();
   await expect(dialog).toContainText("preview (peer)");
   await expect(page).toHaveURL(/depFrom=1.1.0-beta.1/);
@@ -172,7 +188,7 @@ test("comparison controls reflow and remain accessible on narrow screens", async
 }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/compare?a=demo&b=gap&c=third&d=fourth&e=fifth&mode=growth");
-  await page.getByText("Comparison values").click();
+  await page.getByRole("button", { name: "Comparison values" }).click();
   await expect(page.locator(".comparison-table")).toBeVisible();
   await page.evaluate(() =>
     document.documentElement.style.setProperty("zoom", "200%"),
@@ -180,6 +196,13 @@ test("comparison controls reflow and remain accessible on narrow screens", async
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
+  await expect(
+    page.getByRole("dialog", { name: "Comparison values" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: "Comparison values" }),
+  ).toBeFocused();
   const audit = await new AxeBuilder({ page })
     .include(".comparison-form")
     .include(".comparison")
@@ -248,4 +271,31 @@ test("release comparison remains readable in the initial HTML", async ({
   } finally {
     await context.close();
   }
+});
+
+test("row errors follow their package when a row is removed and clear as it is edited", async ({
+  page,
+}) => {
+  await page.goto("/compare?a=demo&b=gap&c=absent");
+  const third = page.getByRole("textbox", {
+    name: "Third package",
+    exact: true,
+  });
+  await expect(third).toBeFocused();
+  await expect(third).toHaveAccessibleDescription(
+    "Download history not found.",
+  );
+  await page.getByRole("button", { name: "Remove first package" }).click();
+  const second = page.getByRole("textbox", {
+    name: "Second package",
+    exact: true,
+  });
+  await expect(second).toHaveValue("absent");
+  await expect(second).toHaveAccessibleDescription(
+    "Download history not found.",
+  );
+  await second.fill("demo");
+  await expect(second).not.toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(page.locator(".compare-key a")).toHaveCount(2);
 });

@@ -1,0 +1,223 @@
+.panel.comparison-form {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(12rem, 0.8fr);
+  align-items: start;
+  gap: clamp(1rem, 4vw, 3rem);
+  margin-block: 1rem;
+  padding: clamp(0.85rem, 2vw, 1.25rem);
+}
+.comparison-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.comparison-form legend,
+.comparison-controls label {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+  padding: 0;
+}
+.package-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.2rem;
+  align-items: center;
+  margin-top: 0.3rem;
+}
+.package-slot input,
+.comparison-controls select {
+  min-width: 0;
+  width: 100%;
+  height: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.55rem;
+  background-color: var(--ground);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  font: inherit;
+  font-size: 0.9rem;
+}
+.package-slot input[aria-invalid="true"] {
+  border-color: #e58994;
+}
+.package-slot .field-error {
+  grid-column: 1/-1;
+}
+.comparison-form button,
+.comparison-foot button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+.comparison-form [hidden],
+.comparison-foot [hidden] {
+  display: none;
+}
+.comparison-form .remove-slot,
+.comparison-form .add-slot {
+  background: transparent;
+  color: var(--accent);
+  min-height: 2.25rem;
+}
+.remove-slot {
+  width: 2.25rem;
+  padding: 0;
+}
+.comparison-form .add-slot {
+  margin-top: 0.3rem;
+  padding: 0.3rem 0.55rem;
+}
+.comparison-form button:is(:hover, :focus-visible) {
+  background: var(--raised);
+}
+.comparison-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  align-items: end;
+}
+.comparison-controls select {
+  padding-right: 1.7rem;
+}
+.submit-comparison {
+  justify-self: start;
+  padding: 0.4rem 0.8rem;
+  min-height: 2.25rem;
+}
+.comparison-form svg,
+.comparison-foot svg,
+.compare-heading svg {
+  width: 1rem;
+  height: 1rem;
+  stroke-width: 1.8;
+  flex: none;
+}
+.compare-heading {
+  margin-bottom: 0.45rem;
+}
+.compare-key {
+  display: flex;
+  gap: 0.4rem 1rem;
+  flex-wrap: wrap;
+}
+.compare-key a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.compare-key svg {
+  width: 1.2rem;
+  height: 0.5rem;
+  flex: none;
+}
+.compare-key path {
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.history-plot {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 0.45rem;
+  row-gap: 0.1rem;
+  margin: 1rem 3px 0.6rem 0;
+  color: var(--muted);
+  font-size: 0.73rem;
+  font-variant-numeric: tabular-nums;
+}
+.comparison-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+}
+.history-lines {
+  width: 100%;
+  height: clamp(7.5rem, 16vw, 11rem);
+  overflow: visible;
+}
+.history-lines :is(line, path) {
+  vector-effect: non-scaling-stroke;
+}
+.history-lines line {
+  stroke: var(--line);
+}
+.history-lines path {
+  stroke: currentColor;
+  stroke-width: 1.8;
+  fill: none;
+}
+.history-lines .observation {
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.plot-dates-compare {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
+}
+.comparison-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.comparison-foot small {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+.compare-dialog.counts-dialog {
+  width: min(54rem, calc(100% - 2rem));
+}
+.comparison-table {
+  overflow: auto;
+  font-size: 0.87rem;
+  font-variant-numeric: tabular-nums;
+}
+.comparison-table th,
+.comparison-table td {
+  text-align: right;
+}
+.comparison-table tr > :first-child {
+  text-align: left;
+  white-space: nowrap;
+}
+@media (scripting: enabled) {
+  .comparison-fields [data-unused],
+  .comparison > .comparison-table {
+    display: none;
+  }
+}
+@media (max-width: 40rem) {
+  .panel.comparison-form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+  .comparison-controls {
+    border-top: 1px solid var(--line);
+    padding-top: 0.75rem;
+  }
+  .comparison-form input,
+  .comparison-controls select {
+    font-size: 1rem;
+  }
+  .comparison-form button,
+  .package-slot input,
+  .comparison-controls select {
+    min-height: 44px;
+  }
+  .comparison-form .remove-slot,
+  .comparison-form .add-slot {
+    min-height: 44px;
+  }
+  .compare-dialog.counts-dialog {
+    width: 100%;
+  }
+}

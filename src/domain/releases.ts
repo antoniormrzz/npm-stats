@@ -144,12 +144,35 @@ export function releaseDiff(prior: Snapshot, current: Snapshot) {
     text && text.length > 160 ? text.slice(0, 159) + "…" : text;
   return {
     total: delta.length,
-    entries: delta
-      .slice(0, 200)
-      .map((d) => ({
-        name: d.name,
-        before: brief(d.before),
-        after: brief(d.after),
-      })),
+    entries: delta.slice(0, 200).map((d) => ({
+      name: d.name,
+      before: brief(d.before),
+      after: brief(d.after),
+    })),
   };
+}
+
+const versionNumber = "(?:0|[1-9][0-9]*)";
+const prereleaseId = "(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][A-Za-z0-9-]*)";
+const versionFormat = new RegExp(
+  "^" +
+    versionNumber +
+    "(?:\\." +
+    versionNumber +
+    "){2}(?:-" +
+    prereleaseId +
+    "(?:\\." +
+    prereleaseId +
+    ")*)?(?:\\+[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*)?$",
+);
+
+// Accept an exact historical registry key even when it predates current semver syntax.
+export function releaseVersionError(
+  version: string,
+  published: ReadonlySet<string>,
+): string | undefined {
+  if (published.has(version)) return;
+  return versionFormat.test(version)
+    ? "Version not published for this package."
+    : "Enter a full version, such as 3.6.1 or 3.6.1-beta.2.";
 }

@@ -505,6 +505,14 @@
   align-items: end;
   margin-top: 0.6rem;
 }
+.version-field {
+  display: grid;
+  min-width: 0;
+  gap: 0.35rem;
+}
+.release-pair input[aria-invalid="true"] {
+  border-color: #e58994;
+}
 .release-pair input {
   width: 100%;
   min-width: 0;
@@ -543,7 +551,7 @@
   .release-pair {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .release-pair label {
+  .release-pair .version-field {
     grid-column: 1/-1;
   }
   .release-pair .pair-submit {

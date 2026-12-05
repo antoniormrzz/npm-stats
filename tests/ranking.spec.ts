@@ -16,6 +16,7 @@ test("sort the entire maintainer listing and retain the order across pages and p
   await expect(
     leaders.getByRole("rowheader", { name: "Others" }),
   ).toBeVisible();
+  await expect(leaders).toContainText("Scoped packages are excluded");
   const plot = (await chart.boundingBox())!;
   const table = (await leaders.getByRole("table").boundingBox())!;
   if (info.project.name === "mobile") {
@@ -24,6 +25,7 @@ test("sort the entire maintainer listing and retain the order across pages and p
       leaders.getByRole("columnheader", { name: "Downloads" }),
     ).toHaveCount(0);
   } else {
+    expect(Math.abs(plot.y - table.y)).toBeLessThanOrEqual(1);
     expect(plot.x).toBeGreaterThanOrEqual(table.x + table.width);
     await expect(
       leaders.getByRole("columnheader", { name: "Downloads" }),

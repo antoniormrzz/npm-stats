@@ -113,6 +113,7 @@ const groupLabel =
       </tbody>
     </table>
   </div>
+  <p class="coverage-note">Scoped packages are excluded from these totals and shares.</p>
 </section>
 <style>
   .leaders {
@@ -126,9 +127,10 @@ const groupLabel =
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(10rem, 28%);
     grid-template-areas: "table chart";
-    align-items: center;
+    align-items: start;
     gap: clamp(1.5rem, 4cqi, 3rem);
   }
+  .coverage-note { margin: .9rem 0 0; color: var(--muted); font-size: .8rem; }
   .share-chart {
     grid-area: chart;
     justify-self: center;

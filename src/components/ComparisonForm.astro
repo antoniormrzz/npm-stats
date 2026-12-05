@@ -1,0 +1,151 @@
+---
+import {
+  ArrowsRightLeftIcon,
+  PlusIcon,
+  XMarkIcon,
+} from "@heroicons/react/24/outline";
+import { periods, type Period } from "../domain/packages";
+interface Props {
+  names: string[];
+  errors: string[];
+  period: Period;
+  growth: boolean;
+}
+const { names, errors, period, growth } = Astro.props;
+const labels = ["First", "Second", "Third", "Fourth", "Fifth"];
+---
+
+<form class="panel comparison-form" action="/compare">
+  <fieldset class="comparison-fields">
+    <legend>Packages</legend>
+    {["a", "b", "c", "d", "e"].map((key, i) => (
+      <div
+        class="package-slot"
+        data-unused={i >= Math.max(2, names.length) || undefined}
+      >
+        <label class="sr-only" for={"compare-" + key}>
+          {labels[i]} package
+        </label>
+        <input
+          id={"compare-" + key}
+          name={key}
+          value={names[i]}
+          required={i < 2}
+          maxlength="214"
+          placeholder="Package name"
+          autocapitalize="none"
+          spellcheck="false"
+          aria-invalid={errors[i] ? "true" : undefined}
+          aria-describedby={errors[i] ? "error-" + key : undefined}
+        />
+        <button
+          class="remove-slot"
+          type="button"
+          aria-label={"Remove " + labels[i].toLowerCase() + " package"}
+          title="Remove package"
+          hidden
+        >
+          <XMarkIcon />
+        </button>
+        <small class="field-error" id={"error-" + key} hidden={!errors[i]}>
+          {errors[i]}
+        </small>
+      </div>
+    ))}
+    <button type="button" class="add-slot" hidden>
+      <PlusIcon />
+      Add package
+    </button>
+  </fieldset>
+  <div class="comparison-controls">
+    <label>
+      Period
+      <select name="period">
+        {Object.entries(periods).map(([key, label]) => (
+          <option value={key} selected={period === key}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </label>
+    <label>
+      Measure
+      <select name="mode">
+        <option value="downloads" selected={!growth}>
+          Downloads
+        </option>
+        <option value="growth" selected={growth}>
+          Growth
+        </option>
+      </select>
+    </label>
+    <button class="submit-comparison">
+      <ArrowsRightLeftIcon />
+      Compare
+    </button>
+  </div>
+</form>
+<script>
+  const form = document.querySelector<HTMLFormElement>(".comparison-form")!;
+  const slots = [...form.querySelectorAll<HTMLElement>(".package-slot")];
+  const inputs = slots.map((slot) => slot.querySelector("input")!);
+  const messages = slots.map((slot) => slot.querySelector("small")!);
+  const removes = slots.map((slot) => slot.querySelector("button")!);
+  const add = form.querySelector<HTMLButtonElement>(".add-slot")!;
+  let count = Math.max(2, inputs.filter((i) => i.value).length);
+  function error(i: number, message: string) {
+    messages[i].textContent = message;
+    messages[i].hidden = !message;
+    if (message) {
+      inputs[i].setAttribute("aria-invalid", "true");
+      inputs[i].setAttribute("aria-describedby", messages[i].id);
+    } else {
+      inputs[i].removeAttribute("aria-invalid");
+      inputs[i].removeAttribute("aria-describedby");
+    }
+  }
+  function render() {
+    slots.forEach((slot, i) => {
+      slot.removeAttribute("data-unused");
+      slot.hidden = i >= count;
+      inputs[i].disabled = slot.hidden;
+      removes[i].hidden = count <= 2;
+    });
+    add.hidden = count === slots.length;
+  }
+  add.onclick = () => {
+    count++;
+    render();
+    inputs[count - 1].focus();
+  };
+  function clearResolvedDuplicates() {
+    // Editing either copy can resolve a duplicate in another row.
+    inputs.forEach((input, j) => {
+      if (
+        messages[j].textContent === "Already in this comparison." &&
+        inputs
+          .slice(0, j)
+          .every((prev) => prev.value.trim() !== input.value.trim())
+      )
+        error(j, "");
+    });
+  }
+  slots.forEach((_, i) => {
+    inputs[i].oninput = () => {
+      error(i, "");
+      clearResolvedDuplicates();
+    };
+    removes[i].onclick = () => {
+      for (let j = i; j < count; j++) {
+        inputs[j].value = inputs[j + 1]?.value ?? "";
+        error(j, messages[j + 1]?.textContent ?? "");
+      }
+      count--;
+      clearResolvedDuplicates();
+      render();
+      inputs[Math.min(i, count - 1)].focus();
+    };
+  });
+  render();
+  form.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
+</script>

@@ -808,29 +808,6 @@ td {
   margin: 0.25rem 0;
   overflow-wrap: anywhere;
 }
-.comparison svg {
-  width: 100%;
-  height: auto;
-}
-.comparison text {
-  fill: var(--muted);
-  font: 13px sans-serif;
-}
-.comparison line {
-  stroke: var(--line);
-}
-.comparison path {
-  stroke: currentColor;
-  stroke-width: 2;
-}
-.comparison circle {
-  fill: currentColor;
-}
-.compare-key {
-  display: flex;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
 .release-dates {
   display: flex;
   align-items: baseline;
@@ -1690,99 +1667,12 @@ html:has(.registry-dialog[open]) {
   margin: 0;
   overflow-wrap: anywhere;
 }
-.comparison-form {
-  display: grid;
-  gap: 1rem;
-}
-.comparison-fields {
-  display: grid;
-  gap: 0.65rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-}
-.package-slot {
-  display: flex;
-  align-items: end;
-  gap: 0.3rem;
-  min-width: 0;
-}
-.package-slot label {
-  flex: 1;
-  min-width: 0;
-}
-.comparison-form input {
-  width: 100%;
-}
-.comparison-controls {
-  display: flex;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  align-items: end;
-}
-.comparison-form button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4em;
-  min-height: 44px;
-}
-.comparison-form button svg {
-  width: 1.1rem;
-  height: 1.1rem;
-}
-.comparison-form [hidden] {
-  display: none;
-}
-.comparison-form .add-slot {
-  background: transparent;
-  border: 1px solid var(--line);
-}
-.comparison {
-  min-width: 0;
-}
-.comparison .compare-key a {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-.comparison .compare-key svg {
-  width: 24px;
-  height: 8px;
-  flex: none;
-}
-.comparison-table {
-  overflow-x: auto;
-}
-.comparison-table th:first-child {
-  white-space: nowrap;
-}
 @media (max-width: 40rem) {
-  .comparison-controls {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .comparison-controls .add-slot {
-    grid-column: 1/-1;
-  }
-  .comparison-fields {
-    grid-template-columns: 1fr;
-  }
-  .comparison-form label,
-  .comparison-form select {
-    min-width: 0;
-    width: 100%;
-  }
-  .comparison-table th {
-    overflow-wrap: anywhere;
-    min-width: 8ch;
-  }
   .install-hooks dl div {
     grid-template-columns: 1fr;
     gap: 0.1rem;
   }
 }
-.comparison-form input,
 .release-pair input {
   color: var(--ink);
   background: var(--ground);
@@ -1790,9 +1680,6 @@ html:has(.registry-dialog[open]) {
   border-radius: 0.45rem;
   min-height: 44px;
   padding: 0.55rem 0.7rem;
-}
-.comparison-form {
-  margin: 1rem 0;
 }
 @media (max-width: 40rem) {
   .install .command {
@@ -1807,8 +1694,7 @@ html:has(.registry-dialog[open]) {
   }
   .page-nav input[type="number"],
   registry-search input[type="search"],
-  .release-pair input,
-  .comparison-form input {
+  .release-pair input {
     font-size: 1rem;
   }
   .release-meta > span:first-child,
@@ -1817,16 +1703,17 @@ html:has(.registry-dialog[open]) {
   }
 }
 
-@media (scripting: enabled) {
-  .comparison-form [data-unused] {
-    display: none;
-  }
-}
 
-.comparison .compare-heading svg {
-  width: 1.1rem;
-  height: 1.1rem;
+input[aria-invalid="true"] {
+  border-color: #e58994;
+  box-shadow: inset 0 0 0 1px #e58994;
 }
-.compare-heading {
-  margin-bottom: 0.6rem;
+input[aria-invalid="true"]:focus-visible {
+  outline: 2px solid #f1a1a9;
+  outline-offset: 2px;
+}
+.field-error {
+  color: #f1a1a9;
+  font-weight: 550;
+  font-size: .8rem;
 }
