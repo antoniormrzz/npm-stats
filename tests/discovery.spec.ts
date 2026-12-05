@@ -251,12 +251,12 @@ test("compare packages on shared dates, and sort the maintainer listing by publi
   await page.goto("/user/sort-example");
   const profile = page
     .locator(".maintainer")
-    .getByRole("link", { name: "npm profile for @sort-example" });
+    .getByRole("link", { name: "@sort-example on npm" });
   await expect(profile).toHaveAttribute(
     "href",
     "https://www.npmjs.com/~sort-example",
   );
-  await expect(profile).toHaveText("");
+  await expect(profile).toHaveText("@sort-example");
   const first = page.locator(".listing li").first();
   await expect(first).toContainText("middle");
   await expect(first).toContainText("2026-01-01");
@@ -350,44 +350,54 @@ test("linked author, five avatar overflow, resource icons and focusable license 
   await expect(resources).not.toContainText("↗");
 });
 
-test("monthly reach includes scoped downloads, survives period switches, and explains missing coverage", async ({
+test("the profile header links the handle to npm and the rank to its guide", async ({
   page,
 }) => {
   for (const period of ["last-day", "last-year"]) {
     await page.goto("/user/tier-demo?period=" + period);
-    const badge = page.getByRole("button", {
-      name: "Monthly download tier: Wood",
+    const header = page.locator(".maintainer");
+    const badge = header.getByRole("link", {
+      name: "Wood — about maintainer tiers",
     });
+    const handle = header
+      .getByRole("heading")
+      .getByRole("link", { name: "@tier-demo on npm" });
+    await expect(handle).toHaveAttribute(
+      "href",
+      "https://www.npmjs.com/~tier-demo",
+    );
+    await expect(handle).toHaveText("@tier-demo");
     await expect(badge).toHaveText("");
-    await expect(badge).toHaveCSS("border-top-width", "0px");
+    await badge.focus();
     await badge.hover();
-    await expect(badge).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    const bounds = await page.locator(".maintainer").evaluate((el) => {
+    await expect(header.getByRole("tooltip")).toHaveCount(0);
+    await expect(badge).toHaveCSS("border-top-width", "0px");
+    await expect(badge).toHaveAttribute("href", "/about#maintainer-tiers");
+    await handle.hover();
+    await expect(handle).toHaveCSS("text-decoration-line", "none");
+    const bounds = await header.evaluate((el) => {
       const box = (s: string) => el.querySelector(s)!.getBoundingClientRect();
-      const center = (s: string) => box(s).top + box(s).height / 2;
+      const [avatar, shield, heading] = [".avatar", ".reach-shield", "h1"].map(
+        box,
+      );
       return {
-        avatarOffset: Math.abs(center(".avatar") - center("h1")),
-        iconOffset: Math.abs(center(".npm-profile") - center(".reach-badge")),
-        widths: [box(".npm-profile").width, box(".reach-badge").width],
+        ordered: avatar.right <= shield.left && shield.right <= heading.left,
+        offset: Math.abs(
+          avatar.top + avatar.height / 2 - (shield.top + shield.height / 2),
+        ),
+        heightDifference: Math.abs(avatar.height - heading.height),
       };
     });
-    expect(bounds.avatarOffset).toBeLessThanOrEqual(1);
-    expect(bounds.iconOffset).toBeLessThanOrEqual(1);
-    expect(bounds.widths[0]).toBe(bounds.widths[1]);
-    await badge.focus();
-    await expect(page.getByRole("tooltip")).toContainText("Wood");
-    await expect(page.getByRole("tooltip")).toContainText(
-      "100,000 monthly downloads across 2 listed packages",
-    );
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("tooltip")).toBeHidden();
+    expect(bounds.ordered).toBe(true);
+    expect(bounds.offset).toBeLessThanOrEqual(1);
+    expect(bounds.heightDifference).toBeLessThanOrEqual(1);
   }
   await page.goto("/user/sort-example");
-  await expect(
-    page.getByRole("button", {
-      name: "Monthly download tier: Tier unavailable",
-    }),
-  ).toBeVisible();
-  await page.goto("/about#maintainer-tiers");
+  const unknown = page.getByRole("link", {
+    name: "Tier unavailable — about maintainer tiers",
+  });
+  await unknown.focus();
+  await unknown.press("Enter");
+  await expect(page).toHaveURL(/\/about#maintainer-tiers$/);
   await expect(page.locator(".tier-key li")).toHaveCount(7);
 });
