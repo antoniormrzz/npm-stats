@@ -250,7 +250,7 @@ test("compare packages on shared dates, and sort the maintainer listing by publi
   await expect(page.locator("tbody tr").nth(1)).toContainText("Unavailable");
   await page.goto("/user/sort-example");
   const profile = page
-    .locator(".identity-text")
+    .locator(".maintainer")
     .getByRole("link", { name: "npm profile for @sort-example" });
   await expect(profile).toHaveAttribute(
     "href",
@@ -358,9 +358,23 @@ test("monthly reach includes scoped downloads, survives period switches, and exp
     const badge = page.getByRole("button", {
       name: "Monthly download tier: Wood",
     });
+    await expect(badge).toHaveText("");
+    const bounds = await page.locator(".maintainer").evaluate((el) => {
+      const box = (s: string) => el.querySelector(s)!.getBoundingClientRect();
+      const center = (s: string) => box(s).top + box(s).height / 2;
+      return {
+        avatarOffset: Math.abs(center(".avatar") - center("h1")),
+        iconOffset: Math.abs(center(".npm-profile") - center(".reach-badge")),
+        widths: [box(".npm-profile").width, box(".reach-badge").width],
+      };
+    });
+    expect(bounds.avatarOffset).toBeLessThanOrEqual(1);
+    expect(bounds.iconOffset).toBeLessThanOrEqual(1);
+    expect(bounds.widths[0]).toBe(bounds.widths[1]);
     await badge.focus();
+    await expect(page.getByRole("tooltip")).toContainText("Wood");
     await expect(page.getByRole("tooltip")).toContainText(
-      "100,000 downloads across 2 listed packages",
+      "100,000 monthly downloads across 2 listed packages",
     );
     await page.keyboard.press("Escape");
     await expect(page.getByRole("tooltip")).toBeHidden();

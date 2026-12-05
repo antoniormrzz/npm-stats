@@ -1,4 +1,6 @@
 ---
+import { CommandLineIcon } from "@heroicons/react/20/solid";
+import BadgeTip from "./BadgeTip.astro";
 import Avatar from "./Avatar.astro";
 import Maintainers from "./Maintainers.astro";
 import { detailUrl, validName, type Period } from "../domain/packages";
@@ -34,7 +36,22 @@ const profile =
         </a>
       </span>
     )}
-    {service && publisher && <span>Published via {publisher}</span>}
+    {service && publisher && (
+      <BadgeTip
+        id="release-publisher"
+        label={"Published via " + publisher}
+        tone="service-icon"
+      >
+        <span
+          slot="mark"
+          aria-hidden="true"
+          class={service === "github" ? "github-mark" : undefined}
+        >
+          {service !== "github" && <CommandLineIcon />}
+        </span>
+        <span>Published via {publisher}</span>
+      </BadgeTip>
+    )}
     {publisher && !handle && !service && (
       <span>
         {author ? "Publisher" : "By"} {publisher}

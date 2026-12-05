@@ -7,7 +7,15 @@ test("trusted publisher, bounded dependency flow and persistent accessible list"
   baseURL,
 }) => {
   await page.goto("/package/vite");
-  await expect(page.getByText("Published via GitHub Actions")).toBeVisible();
+  const publisher = page.getByRole("button", {
+    name: "Published via GitHub Actions",
+  });
+  await expect(publisher).toHaveText("");
+  await publisher.focus();
+  await expect(page.getByRole("tooltip")).toHaveText(
+    "Published via GitHub Actions",
+  );
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("link", { name: "GitHub Actions" })).toHaveCount(
     0,
   );

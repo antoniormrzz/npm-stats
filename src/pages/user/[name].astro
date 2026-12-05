@@ -62,41 +62,35 @@ const description =
           width="72"
           height="72"
         />
-        <div class="identity-text">
-          <h1>@{name}</h1>
-          <div class="profile-actions">
-            {" "}
-            <a
-              class="icon-action npm-profile"
-              href={"https://www.npmjs.com/~" + encodeURIComponent(name)}
-              aria-label={"npm profile for @" + name}
-              title="npm profile"
-            >
-              <i class="npm-mini" aria-hidden="true" />
+        <h1>@{name}</h1>
+        <div class="profile-actions">
+          <a
+            class="icon-action npm-profile"
+            href={"https://www.npmjs.com/~" + encodeURIComponent(name)}
+            aria-label={"npm profile for @" + name}
+            title="npm profile"
+          >
+            <i class="npm-mini" aria-hidden="true" />
+          </a>
+          <BadgeTip
+            id="reach-details"
+            label={"Monthly download tier: " + tier.label}
+            tone="icon-action reach-badge"
+          >
+            <ReachShield slot="mark" tier={tier.id} />
+            <strong>{tier.label}</strong>
+            <span>
+              {data.monthlyDownloads === undefined
+                ? "npm has not reported a complete monthly count for this portfolio."
+                : data.monthlyDownloads.toLocaleString("en-US") +
+                  " monthly downloads across " +
+                  data.count.toLocaleString("en-US") +
+                  " listed packages, including scoped packages."}
+            </span>
+            <a slot="action" href="/about#maintainer-tiers">
+              Tier thresholds
             </a>
-            <BadgeTip
-              id="reach-details"
-              label={"Monthly download tier: " + tier.label}
-              tone="reach-badge"
-            >
-              <span slot="mark" class="reach-mark">
-                <ReachShield tier={tier.id} />
-                {tier.label}
-              </span>
-              <strong>Monthly download tier</strong>
-              <span>
-                {data.monthlyDownloads === undefined
-                  ? "npm has not reported a complete monthly count for this portfolio."
-                  : data.monthlyDownloads.toLocaleString("en-US") +
-                    " downloads across " +
-                    data.count.toLocaleString("en-US") +
-                    " listed packages, including scoped packages."}
-              </span>
-              <a slot="action" href="/about#maintainer-tiers">
-                Tier thresholds
-              </a>
-            </BadgeTip>
-          </div>
+          </BadgeTip>
         </div>
       </header>
       <section class="panel">
