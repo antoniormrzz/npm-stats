@@ -4,7 +4,6 @@ import test from "node:test";
 import {
   aggregateDays,
   normalizeHistory,
-  rollingDownloads,
   batches,
   buckets,
   candles,
@@ -19,28 +18,6 @@ import {
   dependencyBranches,
   dependencyLayout,
 } from "../src/domain/dependencies.ts";
-
-test("rolling download totals use reported days and preserve gaps and zeros", () => {
-  const end = "2026-12-04";
-  const start = shiftDate(end, -364);
-  const days = Array.from({ length: 365 }, (_, i) => ({
-    day: shiftDate(start, i),
-    downloads: i === 364 ? 0 : 2,
-  }));
-  const totals = (downloads: typeof days) =>
-    rollingDownloads(normalizeHistory({ start, end, downloads }, "last-year"));
-  assert.deepEqual(totals(days), {
-    "last-day": 0,
-    "last-week": 12,
-    "last-month": 58,
-    "last-year": 728,
-  });
-  assert.deepEqual(totals(days.filter((_, i) => i !== 350)), {
-    "last-day": 0,
-    "last-week": 12,
-  });
-  assert.deepEqual(totals(days.slice(0, -1)), {});
-});
 
 test("CSV uses selected-period ranking, partial months and explicit unknowns", () => {
   const ranked = rankDownloads([

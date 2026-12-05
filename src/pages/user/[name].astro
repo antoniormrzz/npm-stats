@@ -151,7 +151,7 @@ const description =
         </form>
         <ul>
           {packages.map(({ name: pkg, date, version }) => (
-            <li class="panel maintainer-package-card">
+            <li class="panel">
               <h3>
                 <a href={detailUrl("package", pkg, period)}>{pkg}</a>
               </h3>
@@ -169,7 +169,7 @@ const description =
                 name={pkg}
                 {period}
                 count={measured.get(pkg)}
-                end={stats?.range?.end}
+                range={stats?.range}
               />
             </li>
           ))}
@@ -195,33 +195,30 @@ const description =
 </script>
 
 <style is:global>
-  .maintainer-package-card {
-    container-type: inline-size;
-  }
   .card-downloads {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.6rem 0.75rem;
-    margin: 0.85rem 0 0;
     font-variant-numeric: tabular-nums;
   }
-  @container (min-width: 31rem) {
-    .card-downloads {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
+  .card-chart {
+    min-block-size: 8.5rem;
   }
-  .card-downloads dt {
-    color: var(--muted);
-    font-size: 0.78rem;
+  .card-chart .card-stock-plot {
+    margin: 0;
   }
-  .card-downloads dd {
-    margin: 0.15rem 0 0;
-    overflow-wrap: anywhere;
-    font-size: clamp(0.75rem, 5.4cqi, 0.9rem);
-    font-weight: 600;
+  .card-chart .plot-frame svg {
+    height: 5rem;
   }
-  .card-downloads [data-selected] dd {
-    color: var(--ink);
-    font-weight: 750;
+  .card-chart .plot-cursor {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    margin-top: 0.25rem;
+    padding-top: 0.25rem;
+  }
+  .card-chart .plot-cursor input {
+    width: clamp(3.25rem, 18cqi, 5rem);
+  }
+  .card-chart .chart-message {
+    margin: 0;
+    padding: 0.5rem 0;
+    font-size: 0.85rem;
   }
 </style>

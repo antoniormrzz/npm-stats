@@ -1,69 +1,66 @@
 import { useEffect, useState } from "react";
 import { readJson } from "../client/history";
 import { periods, type Period } from "../domain/packages";
-import {
-  normalizeHistory,
-  rollingDownloads,
-  shiftDate,
-} from "../domain/statistics";
+import { buckets, normalizeHistory, type Window } from "../domain/statistics";
+import StockPlot from "./StockPlot";
 
 export default function CardStats({
   api,
   name,
   period,
   count,
-  end,
+  range,
 }: {
   api: string;
   name: string;
   period: Period;
   count?: number;
-  end?: string;
+  range?: Window;
 }) {
-  const [totals, setTotals] = useState<ReturnType<typeof rollingDownloads>>();
+  const [history, setHistory] = useState<ReturnType<
+    typeof normalizeHistory
+  > | null>();
+  const downloadWindow = range ? range.start + ":" + range.end : period;
   useEffect(() => {
     const controller = new AbortController();
-    // Match the date of the already-rendered total when it came from a cached snapshot.
-    const range = end ? shiftDate(end, -364) + ":" + end : "last-year";
     const url =
-      api + "/downloads/range/" + range + "/" + encodeURIComponent(name);
+      api +
+      "/downloads/range/" +
+      downloadWindow +
+      "/" +
+      encodeURIComponent(name);
     void readJson(url, controller.signal)
-      .then((data) =>
-        setTotals(rollingDownloads(normalizeHistory(data, "last-year"))),
-      )
+      .then((data) => setHistory(normalizeHistory(data, period)))
       .catch(() => {
-        if (!controller.signal.aborted) setTotals({});
+        if (!controller.signal.aborted) setHistory(null);
       });
     return () => controller.abort();
-  }, [api, name, end]);
+  }, [api, name, period, downloadWindow]);
 
+  const total = count ?? history?.total;
   return (
-    <dl className="card-downloads" aria-label="Package downloads">
-      {(Object.keys(periods) as Period[]).map((window) => {
-        const value =
-          window === period ? (count ?? totals?.[window]) : totals?.[window];
-        return (
-          <div
-            key={window}
-            data-period={window}
-            data-selected={window === period || undefined}
-          >
-            <dt>{periods[window]}</dt>
-            <dd>
-              {value === undefined ? (
-                <>
-                  <span aria-hidden="true">—</span>
-                  <span className="sr-only">
-                    {totals ? "Unavailable" : "Pending"}
-                  </span>
-                </>
-              ) : (
-                value.toLocaleString("en-US")
-              )}
-            </dd>
-          </div>
-        );
-      })}
-    </dl>
+    <>
+      <p className="card-downloads">
+        {periods[period]} downloads:{" "}
+        <strong>{total == null ? "—" : total.toLocaleString("en-US")}</strong>
+      </p>
+      <div className="card-chart" data-period={period}>
+        {history ? (
+          <StockPlot
+            compact
+            rows={buckets(history.series, period, history.range)}
+            period={period}
+            name={name}
+            aggregate={false}
+          />
+        ) : (
+          <p className="chart-message">
+            {history === null
+              ? "Download history unavailable."
+              : "Loading chart…"}
+          </p>
+        )}
+      </div>
+    </>
   );
 }

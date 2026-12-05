@@ -86,20 +86,14 @@ test("maintainer batches, pagination and browser-loaded cards", async ({
   });
   let cardRequests = 0;
   const end = "2026-01-03";
-  const start = "2025-01-04";
+  const start = "2026-01-01";
   await page.route(
     "**/downloads/range/" + start + ":" + end + "/item-0",
     async (route) => {
       cardRequests++;
-      const downloads = Array.from({ length: 365 }, (_, offset) => ({
-        day: new Date(Date.parse(start) + offset * 86_400_000)
-          .toISOString()
-          .slice(0, 10),
-        downloads:
-          2 +
-          (offset >= 358 ? 6 : 0) +
-          (offset >= 362 ? 1 : 0) +
-          (offset === 364 ? 1 : 0),
+      const downloads = [10, 20, 30].map((downloads, i) => ({
+        day: "2026-01-0" + (i + 1),
+        downloads,
       }));
       await route.fulfill({ json: { start, end, downloads } });
     },
@@ -108,19 +102,40 @@ test("maintainer batches, pagination and browser-loaded cards", async ({
   await expect(page.locator(".metric")).toHaveText("15,060");
   await expect(page.locator(".listing li")).toHaveCount(10);
   const card = page.locator(".listing li").first();
-  await expect(card.locator('[data-period="last-week"] dd')).toHaveText("60");
+  await expect(card.locator(".card-downloads")).toHaveText(
+    "Weekly downloads: 60",
+  );
   expect(cardRequests).toBe(0);
   await card.scrollIntoViewIfNeeded();
-  await expect(card.locator('[data-period="last-day"] dd')).toHaveText("10");
-  await expect(card.locator('[data-period="last-week"] dd')).toHaveText("60");
-  await expect(card.locator('[data-period="last-month"] dd')).toHaveText("106");
-  await expect(card.locator('[data-period="last-year"] dd')).toHaveText("776");
+  await expect(card.locator(".card-stock-plot svg g rect")).toHaveCount(3);
+  await expect(card.locator(".plot-cursor")).toContainText(
+    "2026-01-03 · 30 downloads",
+  );
+  await card.getByRole("slider").focus();
+  await card.getByRole("slider").press("ArrowLeft");
+  await expect(card.locator(".plot-cursor")).toContainText(
+    "2026-01-02 · 20 downloads",
+  );
   expect(cardRequests).toBe(1);
   await page.getByRole("link", { name: "Next page" }).click();
   await expect(page).toHaveURL(/period=last-week&page=2/);
+  await page.route(
+    "**/downloads/range/" + end + ":" + end + "/item-10",
+    (route) =>
+      route.fulfill({
+        json: { start: end, end, downloads: [{ day: end, downloads: 60 }] },
+      }),
+  );
   await page.getByRole("link", { name: "Daily", exact: true }).click();
   await expect(page).toHaveURL(/period=last-day&page=2/);
   await expect(page.locator(".listing li").first()).toContainText("item-10");
+  const daily = page.locator(".listing li").first();
+  await daily.scrollIntoViewIfNeeded();
+  await expect(daily.locator(".card-downloads")).toHaveText(
+    "Daily downloads: 60",
+  );
+  await expect(daily.locator(".card-stock-plot svg circle")).toHaveCount(1);
+  await expect(daily.getByRole("slider")).toHaveCount(0);
   const keys = Object.keys(
     await (await request.get("http://127.0.0.1:4391/requests")).json(),
   );
@@ -133,6 +148,45 @@ test("maintainer batches, pagination and browser-loaded cards", async ({
     ),
   ).toBe(true);
 });
+test("scoped package cards chart only the selected monthly or yearly window", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  await page.route(
+    /\/downloads\/range\/last-(?:month|year)\/%40demo%2Ftool$/i,
+    async (route) => {
+      const period = new URL(route.request().url()).pathname.split("/")[3];
+      requests.push(period);
+      const start = "2025-01-01";
+      const samples = period === "last-month" ? 30 : 365;
+      const downloads = Array.from({ length: samples }, (_, i) => ({
+        day: new Date(Date.parse(start) + i * 86400000)
+          .toISOString()
+          .slice(0, 10),
+        downloads: 10,
+      }));
+      await route.fulfill({
+        json: { start, end: downloads.at(-1)!.day, downloads },
+      });
+    },
+  );
+  for (const { period, label, total, points } of [
+    { period: "last-month", label: "Monthly", total: 300, points: 30 },
+    { period: "last-year", label: "Yearly", total: 3650, points: 12 },
+  ]) {
+    await page.goto("/user/scoped?period=" + period);
+    const card = page.locator(".listing li");
+    await card.scrollIntoViewIfNeeded();
+    await expect(card.locator(".card-downloads")).toHaveText(
+      label + " downloads: " + total.toLocaleString("en-US"),
+    );
+    await expect(card.locator(".card-stock-plot svg g rect")).toHaveCount(
+      points,
+    );
+  }
+  expect(requests).toEqual(["last-month", "last-year"]);
+});
+
 test("server-rendered links and form work without JavaScript", async ({
   browser,
   baseURL,
