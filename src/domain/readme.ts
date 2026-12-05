@@ -1,3 +1,45 @@
+import { detailUrl, nameFromPath } from "./packages.ts";
+import { resolveSiteUrl } from "./links.ts";
+
+export function readmeLinkUrl(
+  href: string | undefined,
+  currentPackage: string,
+  repo: string,
+  directory: string,
+) {
+  if (href?.startsWith("#")) return "#readme-" + href.slice(1);
+  const resolved = readmeResourceUrl(href, repo, false, directory);
+  if (!resolved) return resolved;
+  const url = resolveSiteUrl(resolved);
+  if (
+    !url ||
+    !["https:", "http:"].includes(url.protocol) ||
+    !["www.npmjs.com", "npmjs.com"].includes(url.host) ||
+    url.username ||
+    url.password ||
+    !url.pathname.startsWith("/package/")
+  )
+    return resolved;
+
+  const name = nameFromPath(url.pathname, "package");
+  if (!name || name === currentPackage) return resolved;
+
+  // Keep npm destinations intact when the local page cannot show the same view.
+  const tab = url.searchParams.get("activeTab");
+  if (
+    url.search &&
+    (url.searchParams.size !== 1 ||
+      (tab !== "readme" && tab !== "dependencies"))
+  )
+    return resolved;
+  if (url.hash && url.hash !== "#readme" && url.hash !== "#dependencies")
+    return resolved;
+  if (tab && url.hash && url.hash !== "#" + tab) return resolved;
+  return (
+    detailUrl("package", name, "last-month") + (tab ? "#" + tab : url.hash)
+  );
+}
+
 export function readmeResourceUrl(
   value: string | undefined,
   repo: string,

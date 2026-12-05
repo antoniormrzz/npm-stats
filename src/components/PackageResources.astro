@@ -1,4 +1,5 @@
 ---
+import { linkAttributes } from "../domain/links";
 import { CurrencyDollarIcon, HomeIcon } from "@heroicons/react/20/solid";
 interface Props {
   name: string;
@@ -28,7 +29,7 @@ const links = [
   {links.map(
     ({ label, mark, href, Icon }) =>
       href && (
-        <a href={href} aria-label={label} title={label}>
+        <a {...linkAttributes(href)} aria-label={label} title={label}>
           {Icon ? (
             <Icon aria-hidden="true" />
           ) : (
@@ -43,7 +44,7 @@ const links = [
   )}
   {funding.length === 1 && (
     <a
-      href={funding[0].href}
+      {...linkAttributes(funding[0].href)}
       aria-label="Fund this package"
       title="Fund this package"
     >
@@ -68,7 +69,7 @@ const links = [
       >
         <strong>Fund this package</strong>
         {funding.map(({ href, label }) => (
-          <a href={href}>{label}</a>
+          <a {...linkAttributes(href)}>{label}</a>
         ))}
       </div>
     </>

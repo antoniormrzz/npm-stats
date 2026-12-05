@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { linkAttributes } from "../src/domain/links.ts";
+import { readmeLinkUrl } from "../src/domain/readme.ts";
+
+const repo = "https://github.com/example/tool";
+const link = (href: string) => readmeLinkUrl(href, "current", repo, "docs");
+
+test("README package links preserve the supported npm destination", () => {
+  for (const [href, path] of [
+    ["https://npmjs.com/package/react/", "/package/react?period=last-month"],
+    [
+      "//www.npmjs.com/package/@demo/tool?activeTab=dependencies",
+      "/package/%40demo%2Ftool?period=last-month#dependencies",
+    ],
+    [
+      "http://npmjs.com/package/%40demo%2Ftool?activeTab=readme",
+      "/package/%40demo%2Ftool?period=last-month#readme",
+    ],
+    [
+      "https://www.npmjs.com/package/react#readme",
+      "/package/react?period=last-month#readme",
+    ],
+  ])
+    assert.equal(link(href), path);
+  assert.equal(link("#usage"), "#readme-usage");
+  assert.equal(link("guide.md"), repo + "/blob/HEAD/docs/guide.md");
+});
+
+test("README links keep their original destination when there is no equivalent view", () => {
+  for (const href of [
+    "https://www.npmjs.com/package/current",
+    "https://www.npmjs.com/package/react/v/18.3.1",
+    "https://www.npmjs.com/package/react?activeTab=code",
+    "https://www.npmjs.com/package/react?activeTab=readme&file=index.js",
+    "https://www.npmjs.com/package/react?activeTab=readme#installation",
+    "https://www.npmjs.com/package/react#installation",
+    "https://www.npmjs.com/package/react?activeTab=readme#dependencies",
+    "https://www.npmjs.com/package/%ZZ",
+    "https://www.npmjs.com/package/@scope",
+    "https://www.npmjs.com/~react",
+    "https://www.npmjs.com:444/package/react",
+    "https://user@www.npmjs.com/package/react",
+    "https://npmjs.com.example.org/package/react",
+    "https://registry.npmjs.org/react",
+    "mailto:maintainer@example.org",
+  ])
+    assert.equal(link(href), href);
+});
+
+test("only external web destinations get new-tab attributes", () => {
+  for (const href of [
+    "/",
+    "#readme",
+    "?period=last-month",
+    "https://npmstats.info/search",
+    "//www.npmstats.info/package/react",
+    "mailto:user@example.org",
+    "data:text/csv,a,b",
+    "blob:https://www.npmstats.info/id",
+    undefined,
+  ])
+    assert.deepEqual(linkAttributes(href), { href });
+  for (const href of [
+    "https://github.com/demo",
+    "//npmstats.info.example.org",
+    "http://example.org",
+    link("guide.md"),
+  ]) {
+    assert.deepEqual(linkAttributes(href), {
+      href,
+      target: "_blank",
+      rel: "noopener",
+      "aria-describedby": "opens-in-new-tab",
+    });
+  }
+});

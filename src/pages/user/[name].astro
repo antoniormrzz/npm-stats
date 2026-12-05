@@ -1,4 +1,5 @@
 ---
+import { linkAttributes } from "../../domain/links";
 import { listingOrder, orderListings, sortModes } from "../../domain/listings";
 import ReachShield from "../../components/ReachShield.astro";
 import { reachTier } from "../../domain/reach";
@@ -85,7 +86,7 @@ const description =
             <h1>
               <a
                 class="profile-handle"
-                href={"https://www.npmjs.com/~" + encodeURIComponent(name)}
+                {...linkAttributes("https://www.npmjs.com/~" + encodeURIComponent(name))}
                 aria-label={"@" + name + " on npm"}
               >
                 <span class="handle-prefix">@</span>

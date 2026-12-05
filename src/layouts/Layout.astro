@@ -1,6 +1,7 @@
 ---
 import "@fontsource-variable/inter";
 import "../styles/global.css";
+import { newTabDescriptionId } from "../domain/links";
 import NavLinks from "../components/NavLinks.astro";
 import ShareMeta, { type ShareDetails } from "../components/ShareMeta.astro";
 import RegistrySearch from "../components/RegistrySearch.astro";
@@ -60,6 +61,7 @@ const analytics = import.meta.env.PROD && process.env.GOOGLE_ANALYTICS_ID;
     </script>}
   </head>
   <body>
+    <span id={newTabDescriptionId} hidden>Opens in a new tab.</span>
     <a class="skip" href="#content">
       Skip to content
     </a>

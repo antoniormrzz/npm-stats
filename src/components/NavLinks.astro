@@ -1,4 +1,5 @@
 ---
+import { linkAttributes } from "../domain/links";
 import { InformationCircleIcon, HeartIcon } from "@heroicons/react/20/solid";
 interface Props {
   mobile?: boolean;
@@ -12,7 +13,7 @@ const links = [
 
 <a
   class={mobile ? undefined : "nav-icon"}
-  href="https://github.com/antoniormrzz/npm-stats"
+  {...linkAttributes("https://github.com/antoniormrzz/npm-stats")}
   aria-label="GitHub repository"
   title="GitHub repository"
 >

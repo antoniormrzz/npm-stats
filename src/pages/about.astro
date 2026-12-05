@@ -1,4 +1,5 @@
 ---
+import { linkAttributes } from "../domain/links";
 import ReachShield from "../components/ReachShield.astro";
 import { reachTiers } from "../domain/reach";
 import Layout from "../layouts/Layout.astro";
@@ -62,9 +63,9 @@ import { ArrowUpRightIcon, BanknotesIcon } from "@heroicons/react/20/solid";
     <p>
       Your browser contacts npm for chart history and jsDelivr when you select
       CDN statistics. The maintainer portraits come from{" "}
-      <a href="https://www.dicebear.com/styles/thumbs/">Thumbs by DiceBear</a>,
+      <a {...linkAttributes("https://www.dicebear.com/styles/thumbs/")}>Thumbs by DiceBear</a>,
       shared under{" "}
-      <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>. Each
+      <a {...linkAttributes("https://creativecommons.org/publicdomain/zero/1.0/")}>CC0</a>. Each
       npm handle seeds its own portrait. Package READMEs can load images from
       their publishers’ hosts.
       {import.meta.env.PROD &&
@@ -77,7 +78,7 @@ import { ArrowUpRightIcon, BanknotesIcon } from "@heroicons/react/20/solid";
     </p>
     <p>
       The source code is available on{" "}
-      <a href="https://github.com/antoniormrzz/npm-stats" target="_blank">
+      <a {...linkAttributes("https://github.com/antoniormrzz/npm-stats")}>
         GitHub <ArrowUpRightIcon aria-hidden="true" />
       </a>
       .
@@ -92,13 +93,12 @@ import { ArrowUpRightIcon, BanknotesIcon } from "@heroicons/react/20/solid";
     </p>
     <p>
       I'm usually available for hire. You can see my work on{" "}
-      <a href="https://github.com/antoniormrzz/npm-stats" target="_blank">
+      <a {...linkAttributes("https://github.com/antoniormrzz/npm-stats")}>
         GitHub <ArrowUpRightIcon aria-hidden="true" />
       </a>{" "}
       and{" "}
       <a
-        href="https://www.upwork.com/freelancers/~01202edf6c9ad06f4a"
-        target="_blank"
+        {...linkAttributes("https://www.upwork.com/freelancers/~01202edf6c9ad06f4a")}
       >
         Upwork
       </a>

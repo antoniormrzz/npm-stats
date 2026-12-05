@@ -1,4 +1,5 @@
 ---
+import { linkAttributes } from "../../domain/links";
 import { offersRootImport } from "../../domain/install-details";
 import PackageMarket from "../../components/PackageMarket";
 import type { ReleaseGraph } from "../../domain/releases";
@@ -161,12 +162,13 @@ const description =
       >
         {data.readme ? (
           <Readme
+            {name}
             text={data.readme}
             repo={data.repo}
             directory={data.directory}
           />
         ) : data.home ? (
-          <a href={data.home}>Visit homepage</a>
+          <a {...linkAttributes(data.home)}>Visit homepage</a>
         ) : (
           <p>No readme available</p>
         )}

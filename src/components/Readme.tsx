@@ -1,4 +1,9 @@
-import { readmeResourceUrl, readmeSrcSet } from "../domain/readme";
+import {
+  readmeLinkUrl,
+  readmeResourceUrl,
+  readmeSrcSet,
+} from "../domain/readme";
+import { linkAttributes } from "../domain/links";
 import Markdown from "react-markdown";
 import raw from "rehype-raw";
 import sanitize, { defaultSchema } from "rehype-sanitize";
@@ -19,10 +24,12 @@ const schema = {
 };
 
 export default function Readme({
+  name,
   text,
   repo,
   directory,
 }: {
+  name: string;
   text: string;
   repo: string;
   directory: string;
@@ -49,16 +56,23 @@ export default function Readme({
             srcSet={readmeSrcSet(srcSet, repo, directory)}
           />
         ),
-        a: ({ node: _node, href, ...props }) => (
-          <a
-            {...props}
-            href={
-              href?.startsWith("#")
-                ? "#readme-" + href.slice(1)
-                : readmeResourceUrl(href, repo, false, directory)
-            }
-          />
-        ),
+        a: ({ node: _node, href, ...props }) => {
+          const link = linkAttributes(
+            readmeLinkUrl(href, name, repo, directory),
+          );
+          return (
+            <a
+              {...props}
+              {...link}
+              aria-describedby={
+                [props["aria-describedby"], link["aria-describedby"]]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
+              rel={[props.rel, link.rel].filter(Boolean).join(" ") || undefined}
+            />
+          );
+        },
       }}
     >
       {text}

@@ -118,7 +118,7 @@ test("package description, funding, lifecycle and pinned browser imports", async
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/package/docsify-cli");
-  await expect(page.locator("h1 + p")).toHaveText(
+  await expect(page.locator("h1 + .package-description")).toHaveText(
     "Serve documentation from the command line.",
   );
   await expect(page.locator("meta[name=description]")).toHaveAttribute(

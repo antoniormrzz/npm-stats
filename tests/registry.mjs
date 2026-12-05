@@ -101,7 +101,14 @@ const server = createServer(async (req, res) => {
         },
       },
       maintainers: [{ name: "sy-records" }],
-      readme: "# docsify-cli",
+      readme: [
+        "# docsify-cli",
+        "[Usage](#usage)",
+        "## Usage",
+        "[Read about **React**](https://npmjs.com/package/react?activeTab=readme)",
+        '<a href="https://www.npmjs.com/package/@demo/tool?activeTab=dependencies"><img src="/mark.svg" alt="Tool dependencies"></a>',
+        "[Pinned release](https://npmjs.com/package/react/v/18.3.1)",
+      ].join("\n\n"),
     });
   if (path === "/postcss/8.5.34")
     return send({
