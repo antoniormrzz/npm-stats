@@ -93,6 +93,16 @@ export function buckets(
   return rows;
 }
 
+export function isPartialMonth(row: Window) {
+  return !row.start.endsWith("-01") || !shiftDate(row.end, 1).endsWith("-01");
+}
+
+export function trendBuckets(rows: Bucket[], period: Period) {
+  return period === "last-year"
+    ? rows.filter((row) => !isPartialMonth(row))
+    : rows;
+}
+
 export function change28(series: Download[], end: string) {
   const days = buckets(series, "last-month", {
     start: shiftDate(end, -55),

@@ -6,8 +6,8 @@ import { countLabel, type Period } from "../domain/packages";
 const theme = createTheme({
   palette: {
     mode: "dark",
-    background: { paper: "#14271f" },
-    text: { primary: "#edf3ec" },
+    background: { paper: "#10151d" },
+    text: { primary: "#cad1db" },
   },
 });
 export default function Chart({
@@ -38,7 +38,7 @@ export default function Chart({
             series={[
               {
                 data: series.map((p) => p.downloads),
-                color: "#9ae2bb",
+                color: "#a0b1c9",
                 showMark: false,
               },
             ]}
@@ -46,7 +46,7 @@ export default function Chart({
         ) : (
           <SparkLineChart
             height={height}
-            colors={["#9ae2bb"]}
+            colors={["#a0b1c9"]}
             showTooltip
             showHighlight
             data={series.map((point) => point.downloads!)}

@@ -105,6 +105,7 @@ export default function Market({
       {initial || more ? (
         <StockPlot
           rows={rows}
+          period={period}
           name={name}
           previous={previous}
           showLine={!initial}

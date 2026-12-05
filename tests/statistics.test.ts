@@ -1,3 +1,4 @@
+import examples from "./fixtures/npm-examples.json" with { type: "json" };
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -10,6 +11,7 @@ import {
   packageCsv,
   rankDownloads,
   shiftDate,
+  trendBuckets,
 } from "../src/domain/statistics.ts";
 import { dependencyBranches } from "../src/domain/dependencies.ts";
 
@@ -99,4 +101,51 @@ test("bounded branches handle optional dependencies, duplicate names and npm ali
       (g) => g.join(",").length <= 6000,
     ),
   );
+});
+
+test("yearly charts use whole UTC months, including leap February, and retain gaps", () => {
+  const range = { start: "2024-01-31", end: "2024-04-03" };
+  const daily = Array.from({ length: 64 }, (_, i) => ({
+    day: shiftDate(range.start, i),
+    downloads: 1,
+  }));
+  const rows = buckets(daily, "last-year", range);
+  assert.deepEqual(
+    trendBuckets(rows, "last-year").map((r) => r.downloads),
+    [29, 31],
+  );
+  assert.equal(rows.at(-1)?.downloads, 3);
+  const withGap = buckets(
+    daily.filter((d) => d.day !== "2024-02-29"),
+    "last-year",
+    range,
+  );
+  assert.deepEqual(
+    trendBuckets(withGap, "last-year").map((r) => r.downloads),
+    [null, 31],
+  );
+  assert.equal(trendBuckets(rows, "last-month"), rows);
+  assert.equal(
+    trendBuckets(
+      buckets(daily, "last-year", { start: "2024-02-01", end: "2024-02-28" }),
+      "last-year",
+    ).length,
+    0,
+  );
+});
+
+test("published examples decline across four successive four-week windows", () => {
+  for (const [name, counts] of Object.entries(examples.dailyDownloads)) {
+    const series = counts.map((downloads, i) => ({
+      day: shiftDate(examples.historyStart, i),
+      downloads,
+    }));
+    const changes = [55, 83, 111].map((i) =>
+      change28(series, series[i].day)?.percent?.toFixed(1),
+    );
+    assert.deepEqual(
+      changes,
+      name === "bower" ? ["-0.8", "-3.1", "-3.1"] : ["-3.3", "-21.6", "-15.7"],
+    );
+  }
 });

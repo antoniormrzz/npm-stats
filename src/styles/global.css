@@ -2,17 +2,17 @@
 
 :root {
   color-scheme: dark;
-  --ink: #edf3ec;
-  --muted: #afc3b9;
-  --accent: #9ae2bb;
-  --line: #355247;
-  --paper: #14271f;
-  --ground: #0c1914;
-  --deep: #102f2b;
-  --raised: #223e32;
-  --gain: #83dfa7;
-  --loss: #fa999e;
-  --mint: #b3ead0;
+  --ink: #cad1db;
+  --muted: #96a2b2;
+  --accent: #a0b1c9;
+  --line: #29323f;
+  --paper: #10151d;
+  --ground: #090c11;
+  --deep: #0d1118;
+  --raised: #19212d;
+  --gain: #73b598;
+  --loss: #cf8b92;
+  --highlight: #b3c1d5;
   --radius: 14px;
   font:
     100%/1.55 "Inter Variable",
@@ -48,7 +48,7 @@ a:hover {
   text-decoration-thickness: 2px;
 }
 :focus-visible {
-  outline: 3px solid #efc880;
+  outline: 3px solid #93afd4;
   outline-offset: 3px;
 }
 .skip {
@@ -67,7 +67,7 @@ a:hover {
   position: relative;
   z-index: 4;
   background: var(--deep);
-  color: #fff;
+  color: var(--ink);
 }
 .bar {
   display: flex;
@@ -126,7 +126,7 @@ h1 {
   gap: 0.45rem;
 }
 .mobile summary {
-  border: 1px solid #68847a;
+  border: 1px solid #556478;
 }
 .mobile summary::-webkit-details-marker {
   display: none;
@@ -139,7 +139,7 @@ h1 {
   display: block;
 }
 .top .desktop a:hover {
-  color: var(--mint);
+  color: var(--highlight);
 }
 .mobile {
   display: none;
@@ -158,7 +158,7 @@ h1 {
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 0.75rem;
-  box-shadow: 0 12px 34px #0b2b2540;
+  box-shadow: 0 12px 34px #0009;
 }
 .mobile nav a {
   display: flex;
@@ -200,7 +200,7 @@ h3 {
   isolation: isolate;
   border-radius: 20px;
   background: var(--deep);
-  color: #fff;
+  color: var(--ink);
   padding: clamp(2rem, 6vw, 4.75rem);
 }
 .hero h1 {
@@ -209,7 +209,7 @@ h3 {
 }
 .hero em {
   font-style: normal;
-  color: var(--mint);
+  color: var(--highlight);
 }
 .hero-copy {
   position: relative;
@@ -218,7 +218,7 @@ h3 {
 .hero p {
   max-width: 34rem;
   font-size: clamp(1rem, 1.6vw, 1.15rem);
-  color: #d7ebe2;
+  color: #a5afbf;
   margin: 1.4rem 0 0;
 }
 .hero-art {
@@ -236,7 +236,7 @@ h3 {
 .hero-art i {
   flex: 1;
   height: var(--h);
-  background: linear-gradient(#4d917c55, #284c42);
+  background: linear-gradient(#53698144, #202c3a);
   border-radius: 3px 3px 0 0;
 }
 .panel {
@@ -282,7 +282,7 @@ input[type="search"] {
   width: 100%;
   min-width: 0;
   color: var(--ink);
-  border: 1px solid #698478;
+  border: 1px solid #586575;
   border-radius: 7px;
   background-color: var(--ground);
   padding: 0.65rem;
@@ -292,7 +292,7 @@ input[type="search"] {
 select {
   appearance: none;
   padding-inline-end: 2.6rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23bdd2c7' stroke-width='1.7'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%239aa9bb' stroke-width='1.7'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-size: 1.1rem;
   background-position: right 0.85rem center;
@@ -308,8 +308,8 @@ button,
   align-items: center;
   justify-content: center;
   gap: 0.7rem;
-  background: var(--accent);
-  color: var(--ground);
+  background: var(--raised);
+  color: var(--ink);
   padding: 0.6rem 1.1rem;
   border: 0;
   border-radius: 7px;
@@ -320,7 +320,7 @@ button,
 }
 button:hover,
 .button:hover {
-  background: #c0f2d5;
+  background: #354457;
 }
 summary {
   cursor: pointer;
@@ -409,8 +409,8 @@ summary {
   align-items: center;
 }
 .periods a[aria-current="page"] {
-  color: var(--ground);
-  background: var(--accent);
+  color: var(--ink);
+  background: #2c394b;
 }
 .chart {
   width: 100%;
@@ -453,15 +453,15 @@ td {
   gap: 1rem;
   padding: 0.6rem 0.75rem;
   background: var(--deep);
-  color: #fff;
+  color: var(--ink);
   border-radius: 8px;
 }
 .command code {
   overflow-wrap: anywhere;
 }
 .command button {
-  background: var(--mint);
-  color: var(--deep);
+  background: var(--raised);
+  color: var(--ink);
 }
 .install [role="status"] {
   font-size: 0.875rem;
@@ -594,7 +594,7 @@ td {
 }
 .market-symbol {
   font-size: 0.81rem;
-  color: var(--mint);
+  color: var(--highlight);
   overflow-wrap: anywhere;
 }
 .market-head h3 {
@@ -679,13 +679,13 @@ td {
   color: var(--ink);
 }
 .plot-cursor input {
-  accent-color: var(--mint);
+  accent-color: var(--highlight);
   max-width: 100%;
   width: 6.5rem;
   min-height: 24px;
 }
 .aggregate-line {
-  color: var(--mint);
+  color: var(--highlight);
 }
 .csv-link {
   display: inline-flex;
@@ -708,4 +708,17 @@ td {
 .stock-plot table {
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
+}
+
+.partial-month {
+  margin: 0.75rem 0 0;
+  border-top: 1px solid var(--line);
+  padding-top: 0.65rem;
+  font-size: 0.84rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.partial-month strong {
+  color: var(--ink);
+  margin-right: 0.35em;
 }

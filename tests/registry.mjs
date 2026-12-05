@@ -1,4 +1,18 @@
 import { createServer } from "node:http";
+import examples from "./fixtures/npm-examples.json" with { type: "json" };
+
+// Replay public manifests and daily counts without depending on live npm latency.
+const histories = Object.fromEntries(
+  Object.entries(examples.dailyDownloads).map(([name, values]) => [
+    name,
+    values.map((downloads, i) => ({
+      day: new Date(Date.parse(examples.historyStart) + i * 86400000)
+        .toISOString()
+        .slice(0, 10),
+      downloads,
+    })),
+  ]),
+);
 const requests = new Map();
 const series = [
   { day: "2026-01-01", downloads: 10 },
@@ -29,15 +43,17 @@ createServer((req, res) => {
   if (path === "/-/v1/search") {
     const user = url.searchParams.get("text").slice("maintainer:".length);
     const names =
-      user === "badcounts"
-        ? ["fail-point"]
-        : user === "many"
-          ? Array.from({ length: 251 }, (_, i) => "item-" + i)
-          : user === "scoped"
-            ? ["@demo/tool"]
-            : user === "none"
-              ? []
-              : ["demo", "@demo/tool"];
+      user === "annual-example"
+        ? ["bower"]
+        : user === "badcounts"
+          ? ["fail-point"]
+          : user === "many"
+            ? Array.from({ length: 251 }, (_, i) => "item-" + i)
+            : user === "scoped"
+              ? ["@demo/tool"]
+              : user === "none"
+                ? []
+                : ["demo", "@demo/tool"];
     const offset = Number(url.searchParams.get("from"));
     return send({
       total: names.length,
@@ -48,6 +64,29 @@ createServer((req, res) => {
   }
   if (path.startsWith("/downloads/range/")) {
     const names = path.slice(path.lastIndexOf("/") + 1).split(",");
+    const days = histories[names[0]];
+    if (days) {
+      const period = path.split("/")[3];
+      const selection = period.includes(":")
+        ? days.filter(
+            (d) => d.day >= period.slice(0, 10) && d.day <= period.slice(11),
+          )
+        : days.slice(
+            -(
+              {
+                "last-month": 30,
+                "last-day": 1,
+                "last-week": 7,
+                "last-year": 365,
+              }[period] ?? 30
+            ),
+          );
+      return send({
+        downloads: selection,
+        start: selection[0]?.day,
+        end: selection.at(-1)?.day,
+      });
+    }
     const range = { downloads: series };
     return send(
       names.length === 1
@@ -56,6 +95,14 @@ createServer((req, res) => {
     );
   }
   if (path.startsWith("/downloads/point/")) {
+    if (path.endsWith("/last-year/bower")) {
+      const days = histories.bower;
+      return send({
+        start: days[0].day,
+        end: days.at(-1).day,
+        downloads: days.reduce((sum, d) => sum + d.downloads, 0),
+      });
+    }
     if (path.endsWith("/fail-point")) return send({}, 503);
     const names = path.split("/").pop().split(",");
     return send(
@@ -69,6 +116,13 @@ createServer((req, res) => {
           ),
     );
   }
+  const fixture = examples.manifests[path.slice(1)];
+  if (fixture)
+    return send({
+      "dist-tags": { latest: fixture.version },
+      versions: { [fixture.version]: fixture },
+      readme: "# " + path.slice(1),
+    });
   return send({
     "dist-tags": { latest: "1.0.0" },
     versions: {
