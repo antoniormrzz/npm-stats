@@ -1,40 +1,62 @@
 ---
+import RegistrySearch from "../components/RegistrySearch.astro";
 import Pagination from "../components/Pagination.astro";
 import Layout from "../layouts/Layout.astro";
-import { normalizeQuery, searchPackages } from "../server/npm";
+import { normalizeQuery, maxQueryLength } from "../domain/search";
+import { searchRegistry, searchSignal } from "../server/search";
 import { detailUrl, periodOf, pageOf } from "../domain/packages";
 const q = normalizeQuery(Astro.url.searchParams.get("q") || "");
 const period = periodOf(Astro.url.searchParams.get("period"));
 const page = pageOf(Astro.url.searchParams.get("page"));
 const url = (n: number) =>
   "/search?" + new URLSearchParams({ q, period, page: String(n) });
-let result;
-if (q.length > 214 || !page) Astro.response.status = 400;
-else if (q)
-  try {
-    result = await searchPackages(q, page);
-  } catch {
-    Astro.response.status = 502;
-  }
+let result, user;
+let userUnavailable = false;
+let extraPackage = false;
+let exactUnavailable = Astro.url.searchParams.get("lookup") === "unavailable";
+if (q.length > maxQueryLength || !page) Astro.response.status = 400;
+else if (q) {
+  const signal = searchSignal(Astro.request.signal);
+  const matches = await searchRegistry(q, page, signal, !exactUnavailable);
+  result = matches.results;
+  user = matches.user;
+  userUnavailable = matches.userUnavailable;
+  extraPackage = matches.extraPackage;
+  exactUnavailable ||= matches.exactUnavailable;
+  if (!result) Astro.response.status = 502;
+}
 ---
 
 <Layout
-  title={q ? q + " · Package search | npmstats" : "Package search | npmstats"}
+  title={q ? q + " · Registry search | npmstats" : "Registry search | npmstats"}
   canonical={q ? url(page) : "/search"}
 >
-  <h1>Package search</h1>
-  <form class="inline-form" action="/search">
-    <label>
-      Keywords
-      <input name="q" type="search" value={q} maxlength="214" required />
-    </label>
-    <input type="hidden" name="period" value={period} />
-    <button>Search</button>
-  </form>
-  {result ? (
+  <h1>Search the registry</h1>
+  <RegistrySearch value={q} id="results-suggestions" />
+  {exactUnavailable && (
+    <p>The exact package lookup is temporarily unavailable.</p>
+  )}
+  {user && (
+    <a class="search-user" href={detailUrl("user", user, period)}>
+      @{user} <small>User</small>
+    </a>
+  )}
+  {extraPackage && (
+    <a class="search-user" href={detailUrl("package", q, period)}>
+      {q} <small>Exact package</small>
+    </a>
+  )}
+  {userUnavailable && <p>User lookup is temporarily unavailable.</p>}
+  {result && (
     <>
       <p>
-        {result.total.toLocaleString("en-US")} results for <strong>{q}</strong>
+        {result.total.toLocaleString("en-US")}{" "}
+        {extraPackage
+          ? "keyword matches"
+          : result.total === 1
+            ? "package"
+            : "packages"}{" "}
+        for <strong>{q}</strong>
       </p>
       <ul class="search-results">
         {result.packages.map((p) => (
@@ -46,13 +68,11 @@ else if (q)
       </ul>
       <Pagination {page} pages={Math.ceil(result.total / 20)} {url} />
     </>
-  ) : (
-    (Astro.response.status ?? 200) >= 400 && (
-      <p>
-        {Astro.response.status === 502
-          ? "Search is temporarily unavailable. Submit the search again."
-          : "Enter a search term and a valid page."}
-      </p>
-    )
+  )}
+  {Astro.response.status === 502 && (
+    <p>Package search is temporarily unavailable. Try again.</p>
+  )}
+  {Astro.response.status === 400 && (
+    <p>Enter a search term and a valid page.</p>
   )}
 </Layout>

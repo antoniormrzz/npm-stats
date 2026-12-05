@@ -46,6 +46,8 @@ const server = createServer(async (req, res) => {
   if (path === "/health") return send(true);
   if (path === "/requests") return send(Object.fromEntries(requests));
   requests.set(req.url, (requests.get(req.url) || 0) + 1);
+  if (path.startsWith("/head-only-"))
+    return send({}, req.method === "HEAD" ? 200 : 405);
   if (path.startsWith("/file-index/limit-demo"))
     return send({ files: [{ path: "/" + "z".repeat(524288) }] });
   if (path.startsWith("/file-index/type-outage")) return send({}, 503);
@@ -122,7 +124,40 @@ const server = createServer(async (req, res) => {
   if (path.includes("unavailable")) return send({}, 503);
   if (path === "/-/v1/search") {
     const term = url.searchParams.get("text");
+    if (
+      url.searchParams.get("size") === "1" &&
+      term.startsWith("maintainer:")
+    ) {
+      const user = term.slice("maintainer:".length);
+      if (user.startsWith("offline-user")) return send({}, 503);
+      const verified =
+        ["owner", "demo"].includes(user) || user.startsWith("collision-");
+      return send({
+        total: verified ? 1 : 0,
+        objects: verified
+          ? [{ package: { name: "demo", maintainers: [{ username: user }] } }]
+          : [],
+      });
+    }
     if (!term.startsWith("maintainer:")) {
+      if (term === "@owner") return send({ total: 0, objects: [] });
+      if (term.startsWith("collision-")) {
+        const names = [
+          "related",
+          term + "-tools",
+          term,
+          "other",
+          "other",
+          "p4",
+          "p5",
+          "p6",
+          "p7",
+        ];
+        return send({
+          total: names.length,
+          objects: names.map((name) => ({ package: { name } })),
+        });
+      }
       const offset = Number(url.searchParams.get("from"));
       const packages = Array.from({ length: 23 }, (_, i) => ({
         package: { name: "keyword-" + i, description: term },

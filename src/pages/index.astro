@@ -1,43 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import { detailUrl, periods, periodOf, validName } from "../domain/packages";
-import { getPackageMetadata, Missing, normalizeQuery } from "../server/npm";
-let error = "";
-if (Astro.request.method === "POST") {
-  const data = await Astro.request.formData();
-  const name = normalizeQuery(String(data.get("searchText") ?? ""));
-  const kind = data.get("searchType");
-  const period = periodOf(String(data.get("searchPeriod")));
-  if (kind === "user" && validName(name, "user"))
-    return Astro.redirect(detailUrl("user", name, period), 303);
-  if (
-    (kind === "package" || kind === "keywords") &&
-    name &&
-    name.length <= 214
-  ) {
-    try {
-      if (kind === "package" && validName(name, "package")) {
-        await getPackageMetadata(name);
-        return Astro.redirect(detailUrl("package", name, period), 303);
-      }
-    } catch (e) {
-      if (!(e instanceof Missing)) {
-        error =
-          "The registry is temporarily unavailable. Try your search again.";
-        Astro.response.status = 502;
-      }
-    }
-    if (!error)
-      return Astro.redirect(
-        "/search?" + new URLSearchParams({ q: name, period }),
-        303,
-      );
-  }
-  if (!error) {
-    error = "Enter a package, keywords, or a valid maintainer name.";
-    Astro.response.status = 400;
-  }
-}
+import { detailUrl } from "../domain/packages";
+import RegistrySearch from "../components/RegistrySearch.astro";
 ---
 
 <Layout>
@@ -64,40 +28,7 @@ if (Astro.request.method === "POST") {
   </section>
   <section class="panel search-panel" aria-labelledby="search-title">
     <h2 id="search-title">Search the registry</h2>
-    <form method="post" action="/" class="search-form">
-      <label>
-        Search by
-        <select name="searchType">
-          <option value="package">Package or keywords</option>
-          <option value="keywords">Keywords only</option>
-          <option value="user">Maintainer</option>
-        </select>
-      </label>
-      <label>
-        Name
-        <input
-          name="searchText"
-          type="search"
-          required
-          autocomplete="off"
-          placeholder="Package, keywords, or maintainer"
-        />
-      </label>
-      <label>
-        Period
-        <select name="searchPeriod">
-          {Object.entries(periods).map(([key, label]) => (
-            <option value={key} selected={key === "last-month"}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button>
-        Search <span aria-hidden="true">→</span>
-      </button>
-    </form>
-    {error && <p role="alert">{error}</p>}
+    <RegistrySearch id="home-suggestions" />
     <div class="examples">
       <span>Try a package</span>
       {["react", "typescript", "vite"].map((name) => (

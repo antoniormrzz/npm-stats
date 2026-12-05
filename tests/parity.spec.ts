@@ -53,8 +53,7 @@ test("lookup, period navigation, chart, install controls and clipboard", async (
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
-  await page.getByLabel("Search by").selectOption("package");
-  await page.getByLabel("Name", { exact: true }).fill("@demo/tool");
+  await page.getByRole("searchbox").fill("@demo/tool");
   await page.getByRole("button", { name: "Search" }).click();
   await expect(page).toHaveURL(/%40demo%2Ftool\?period=last-month/i);
   await expect(page.getByRole("heading", { name: "@demo/tool" })).toBeVisible();
@@ -193,9 +192,9 @@ test("server-rendered links and form work without JavaScript", async ({
 }) => {
   const page = await browser.newPage({ javaScriptEnabled: false, baseURL });
   await page.goto("/");
-  await page.getByLabel("Search by").selectOption("user");
-  await page.getByLabel("Name", { exact: true }).fill("owner");
+  await page.getByRole("searchbox").fill("@owner");
   await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("link", { name: "@owner User" }).click();
   await page.getByRole("link", { name: "@demo/tool", exact: true }).click();
   await expect(page.locator(".command code")).toContainText(
     "npm install @demo/tool",
@@ -217,12 +216,12 @@ test("accessible pages and responsive navigation", async ({ page }, info) => {
     name: info.project.name === "mobile" ? "Mobile" : "Main",
     exact: true,
   });
-  await expect(nav.getByRole("link", { name: "Search" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Search", exact: true })).toBeVisible();
   await expect(
     nav.getByRole("link", { name: "GitHub repository" }),
   ).toBeVisible();
   const searchControlHeights = await page
-    .locator(".search-form :is(input, select, button)")
+    .locator("main registry-search :is(input, button)")
     .evaluateAll((controls) =>
       controls.map((control) => control.getBoundingClientRect().height),
     );

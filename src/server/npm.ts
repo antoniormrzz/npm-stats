@@ -14,7 +14,6 @@ import { retryAfterTime } from "../domain/retry";
 import { setTimeout as delay } from "node:timers/promises";
 import { createCache } from "./cache";
 import {
-  validName,
   hasReadme,
   packageInfo,
   pageItems,
@@ -33,7 +32,8 @@ import {
   type Window,
 } from "../domain/statistics";
 
-const registry = process.env.NPMSTATS_REGISTRY || "https://registry.npmjs.org";
+export const registry =
+  process.env.NPMSTATS_REGISTRY || "https://registry.npmjs.org";
 export const downloadsApi =
   process.env.NPMSTATS_DOWNLOADS || "https://api.npmjs.org";
 export class Missing extends Error {}
@@ -41,11 +41,11 @@ const retryAfter = new Map<string, number>();
 const timeoutMs = Number(process.env.NPMSTATS_TIMEOUT_MS) || 15_000;
 class TemporaryFailure extends Error {}
 class RateLimit extends TemporaryFailure {}
-async function json<T>(url: string, timeout = timeoutMs): Promise<T> {
+export async function registryResponse(url: string, init: RequestInit) {
   const origin = new URL(url).origin;
   if ((retryAfter.get(origin) ?? 0) > Date.now())
     throw new RateLimit("Upstream rate limit");
-  const response = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+  const response = await fetch(url, init);
   if (
     response.status === 429 ||
     (response.status === 503 && response.headers.has("Retry-After"))
@@ -63,6 +63,12 @@ async function json<T>(url: string, timeout = timeoutMs): Promise<T> {
   if (response.status >= 500)
     throw new TemporaryFailure("npm returned " + response.status);
   if (!response.ok) throw new Error("npm returned " + response.status);
+  return response;
+}
+async function json<T>(url: string, timeout = timeoutMs): Promise<T> {
+  const response = await registryResponse(url, {
+    signal: AbortSignal.timeout(timeout),
+  });
   return response.json() as Promise<T>;
 }
 async function publishedReadme(name: string, version: string, filename = "") {
@@ -154,24 +160,6 @@ type SearchResult = {
   total: number;
   objects: { package: Listing; downloads?: { monthly?: number } }[];
 };
-export const normalizeQuery = (q: string) => q.trim().replace(/\s+/g, " ");
-const searches = createCache<{ total: number; packages: Listing[] }>();
-export function searchPackages(text: string, page: number) {
-  const q = new URLSearchParams({
-    text,
-    size: "20",
-    from: String((page - 1) * 20),
-  });
-  return searches(q.toString(), async () => {
-    const result = await json<SearchResult>(registry + "/-/v1/search?" + q);
-    return {
-      total: result.total,
-      packages: result.objects
-        .map((row) => row.package)
-        .filter((p) => validName(p.name, "package")),
-    };
-  });
-}
 const listings = createCache<Awaited<ReturnType<typeof listPackages>>>();
 type Snapshot = { ranked: Ranked[]; range?: Window; total: number };
 const counts = createCache<Snapshot>();

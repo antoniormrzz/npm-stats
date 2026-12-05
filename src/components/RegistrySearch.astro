@@ -1,0 +1,222 @@
+---
+import { MagnifyingGlassIcon } from "@heroicons/react/20/solid";
+import { maxQueryLength } from "../domain/search";
+interface Props {
+  value?: string;
+  id: string;
+}
+const { id, value = "" } = Astro.props;
+---
+
+<registry-search>
+  <form role="search" aria-label="Registry" action="/search/resolve">
+    <input
+      type="search"
+      name="q"
+      value={value}
+      required
+      maxlength={maxQueryLength}
+      aria-label="Package, keywords, or maintainer"
+      aria-controls={id}
+      placeholder="Package, keywords, or maintainer"
+      autocomplete="off"
+      autocapitalize="none"
+      spellcheck="false"
+      enterkeyhint="search"
+    />
+    <button type="submit" aria-label="Search">
+      <MagnifyingGlassIcon aria-hidden="true" />
+    </button>
+  </form>
+  <div id={id} class="search-popup" hidden></div>
+  <span
+    class="sr-only"
+    role="status"
+    aria-live="polite"
+    aria-atomic="true"
+  ></span>
+</registry-search>
+
+<script>
+  import { detailUrl } from "../domain/packages";
+  import { normalizeQuery, type Suggestions } from "../domain/search";
+
+  class RegistrySearch extends HTMLElement {
+    private lifetime?: AbortController;
+
+    connectedCallback() {
+      this.lifetime = new AbortController();
+      const { signal } = this.lifetime;
+      const input = this.querySelector("input")!;
+      const popup = this.querySelector<HTMLElement>(".search-popup")!;
+      const status = this.querySelector('[role="status"]')!;
+      const form = this.querySelector("form")!;
+      let timer: number | undefined;
+      let pending: AbortController | undefined;
+      let sequence = 0;
+      let composing = false;
+      function dismiss() {
+        sequence++;
+        window.clearTimeout(timer);
+        timer = undefined;
+        pending?.abort();
+        pending = undefined;
+        popup.hidden = true;
+        popup.replaceChildren();
+        status.textContent = "";
+      }
+      function link(text: string, href: string, label?: string) {
+        const a = document.createElement("a");
+        a.textContent = text;
+        a.href = href;
+        if (label) {
+          const tag = document.createElement("small");
+          tag.textContent = label;
+          a.append(" ", tag);
+        }
+        return a;
+      }
+      function show(q: string, result: Suggestions) {
+        const links = result.packages.map((name) =>
+          link(name, detailUrl("package", name, "last-month")),
+        );
+        if (result.user)
+          links.unshift(
+            link(
+              "@" + result.user,
+              detailUrl("user", result.user, "last-month"),
+              "User",
+            ),
+          );
+        const list = document.createElement("ul");
+        list.setAttribute("aria-label", "Search suggestions");
+        for (const a of links) {
+          const row = document.createElement("li");
+          row.append(a);
+          list.append(row);
+        }
+        const summary = result.partial
+          ? "Some suggestions are unavailable."
+          : links.length
+            ? links.length +
+              (links.length === 1 ? " suggestion." : " suggestions.")
+            : "No matches.";
+        if (links.length) popup.append(list);
+        if (result.partial || !links.length) {
+          const note = document.createElement("p");
+          note.textContent = summary;
+          popup.append(note);
+        }
+        const all = link(
+          "All results",
+          "/search?" + new URLSearchParams({ q }),
+        );
+        all.className = "all-results";
+        popup.append(all);
+        popup.hidden = false;
+        status.textContent = summary;
+      }
+      function schedule() {
+        dismiss();
+        const q = normalizeQuery(input.value);
+        if (composing || q.length < 2 || q.length > input.maxLength) return;
+        const current = sequence;
+        timer = window.setTimeout(async () => {
+          timer = undefined;
+          pending = new AbortController();
+          try {
+            const response = await fetch(
+              "/api/search?" + new URLSearchParams({ q }),
+              { signal: pending.signal },
+            );
+            if (!response.ok) throw Error("Search unavailable");
+            const result: Suggestions = await response.json();
+            if (sequence === current) show(q, result);
+          } catch {
+            if (sequence === current)
+              show(q, { user: null, packages: [], partial: true });
+          } finally {
+            if (sequence === current) pending = undefined;
+          }
+        }, 300);
+      }
+      input.addEventListener("input", schedule, { signal });
+      input.addEventListener(
+        "compositionstart",
+        () => {
+          composing = true;
+          dismiss();
+        },
+        { signal },
+      );
+      input.addEventListener(
+        "compositionend",
+        () => {
+          composing = false;
+          schedule();
+        },
+        { signal },
+      );
+      form.addEventListener("submit", dismiss, { signal });
+      this.closest("dialog")?.addEventListener("close", dismiss, { signal });
+      this.addEventListener(
+        "focusout",
+        (event) => {
+          // Touch browsers can blur the input before delivering a link tap.
+          // Outside pointer presses and window blur handle moves without a focus target.
+          if (
+            event.relatedTarget instanceof Node &&
+            !this.contains(event.relatedTarget)
+          )
+            dismiss();
+        },
+        { signal },
+      );
+      document.addEventListener(
+        "pointerdown",
+        (event) => {
+          if (!this.contains(event.target as Node)) dismiss();
+        },
+        { signal },
+      );
+      this.addEventListener(
+        "keydown",
+        (event) => {
+          if (event.isComposing || composing) return;
+          if (
+            event.key === "Escape" &&
+            (!popup.hidden || timer !== undefined || pending)
+          ) {
+            event.preventDefault();
+            event.stopPropagation();
+            dismiss();
+            input.focus();
+          } else if (
+            !popup.hidden &&
+            ["ArrowDown", "ArrowUp"].includes(event.key)
+          ) {
+            const links = [...popup.querySelectorAll("a")];
+            const index = links.indexOf(
+              document.activeElement as HTMLAnchorElement,
+            );
+            if (index === -1 && event.target !== input) return;
+            event.preventDefault();
+            const next =
+              event.key === "ArrowDown"
+                ? Math.min(index + 1, links.length - 1)
+                : index - 1;
+            (links[next] || input).focus();
+          }
+        },
+        { signal },
+      );
+      window.addEventListener("blur", dismiss, { signal });
+      window.addEventListener("pagehide", dismiss, { signal });
+      signal.addEventListener("abort", dismiss, { once: true });
+    }
+    disconnectedCallback() {
+      this.lifetime?.abort();
+    }
+  }
+  customElements.define("registry-search", RegistrySearch);
+</script>

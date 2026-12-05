@@ -2,7 +2,12 @@
 import "@fontsource-variable/inter";
 import "../styles/global.css";
 import NavLinks from "../components/NavLinks.astro";
-import { Bars3Icon, XMarkIcon } from "@heroicons/react/20/solid";
+import RegistrySearch from "../components/RegistrySearch.astro";
+import {
+  MagnifyingGlassIcon,
+  Bars3Icon,
+  XMarkIcon,
+} from "@heroicons/react/20/solid";
 interface Props {
   title?: string;
   description?: string;
@@ -58,21 +63,42 @@ const analytics = import.meta.env.PROD && process.env.GOOGLE_ANALYTICS_ID;
           <img src="/mark.svg" alt="" width="40" height="40" />
           <span>npmstats</span>
         </a>
-        <nav aria-label="Main" class="desktop">
-          <NavLinks />
-        </nav>
-        <details class="mobile">
-          <summary>
-            <Bars3Icon className="open-menu" aria-hidden="true" />
-            <XMarkIcon className="close-menu" aria-hidden="true" />
-            Menu
-          </summary>
-          <nav aria-label="Mobile">
+        <div class="nav-actions">
+          <a
+            href="/search"
+            class="search-trigger"
+            aria-label="Search"
+            title="Search"
+          >
+            <MagnifyingGlassIcon aria-hidden="true" />
+          </a>
+          <nav aria-label="Main" class="desktop">
             <NavLinks />
           </nav>
-        </details>
+          <details class="mobile">
+            <summary>
+              <Bars3Icon className="open-menu" aria-hidden="true" />
+              <XMarkIcon className="close-menu" aria-hidden="true" />
+              Menu
+            </summary>
+            <nav aria-label="Mobile">
+              <NavLinks />
+            </nav>
+          </details>
+        </div>
       </div>
     </header>
+    <dialog class="registry-dialog" aria-labelledby="dialog-search-title">
+      <header>
+        <h2 id="dialog-search-title">Search the registry</h2>
+        <form method="dialog">
+          <button aria-label="Close search">
+            <XMarkIcon aria-hidden="true" />
+          </button>
+        </form>
+      </header>
+      <RegistrySearch id="header-suggestions" />
+    </dialog>
     <main class="wrap" id="content" tabindex="-1">
       <slot />
     </main>
@@ -101,4 +127,57 @@ const analytics = import.meta.env.PROD && process.env.GOOGLE_ANALYTICS_ID;
       }
     });
   }
+</script>
+
+<script>
+  const trigger = document.querySelector<HTMLAnchorElement>(".search-trigger")!;
+  const dialog = document.querySelector<HTMLDialogElement>(".registry-dialog")!;
+  const input = dialog.querySelector("input")!;
+  trigger.setAttribute("aria-haspopup", "dialog");
+  function sizeDialog() {
+    const view = window.visualViewport;
+    if (view) {
+      dialog.style.setProperty("--visible-height", view.height + "px");
+      dialog.style.setProperty("--visible-top", view.offsetTop + "px");
+    }
+  }
+  trigger.addEventListener("click", (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return;
+    event.preventDefault();
+    const menu = document.querySelector<HTMLDetailsElement>("details.mobile");
+    if (menu) menu.open = false;
+    sizeDialog();
+    dialog.showModal();
+    input.focus();
+    window.visualViewport?.addEventListener("resize", sizeDialog);
+    window.visualViewport?.addEventListener("scroll", sizeDialog);
+  });
+  dialog.addEventListener("keydown", (event) => {
+    if (
+      event.key === "Escape" &&
+      !event.isComposing &&
+      !event.defaultPrevented
+    ) {
+      event.preventDefault();
+      dialog.close();
+    }
+  });
+  dialog.addEventListener("click", (event) => {
+    if (event.target !== dialog) return;
+    const box = dialog.getBoundingClientRect();
+    if (
+      event.clientX < box.left ||
+      event.clientX > box.right ||
+      event.clientY < box.top ||
+      event.clientY > box.bottom
+    )
+      dialog.close();
+  });
+  dialog.addEventListener("close", () => {
+    input.value = "";
+    window.visualViewport?.removeEventListener("resize", sizeDialog);
+    window.visualViewport?.removeEventListener("scroll", sizeDialog);
+    trigger.focus();
+  });
 </script>

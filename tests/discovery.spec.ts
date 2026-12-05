@@ -28,15 +28,12 @@ test("npm aliases resolve once and keyword search paginates without JavaScript",
   }
   const page = await browser.newPage({ baseURL, javaScriptEnabled: false });
   await page.goto("/");
-  await page.getByLabel("Name", { exact: true }).fill("absent-search");
+  await page.getByRole("searchbox").fill("absent-search");
   await page.getByRole("button", { name: "Search" }).click();
   await expect(page.locator(".search-results li")).toHaveCount(20);
   await page.getByRole("link", { name: "Next page" }).click();
   await expect(page.locator(".search-results li")).toHaveCount(3);
-  await page.goto("/");
-  await page.getByLabel("Search by").selectOption("keywords");
-  await page.getByLabel("Name", { exact: true }).fill("react");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.goto("/search?q=react");
   await expect(page.locator(".search-results li")).toHaveCount(20);
   await page.goto("/package/history-tool?depVersion=1.0.0");
   await expect(page.locator("#dependencies")).toContainText("original");
