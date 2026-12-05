@@ -1,6 +1,8 @@
 ---
 import "@fontsource-variable/inter";
 import "../styles/global.css";
+import NavLinks from "../components/NavLinks.astro";
+import { Bars3Icon, XMarkIcon } from "@heroicons/react/24/outline";
 interface Props {
   title?: string;
   description?: string;
@@ -11,12 +13,6 @@ const {
   description = "Explore npm download statistics, trends, and insights. Search for any npm package or user. Get installation and removal instructions for npm, Yarn, and pnpm, including dev dependencies and global packages.",
   canonical = Astro.url.pathname,
 } = Astro.props;
-const nav = [
-  { label: "Search", href: "/" },
-  { label: "About", href: "/about" },
-  { label: "Sponsor", href: "/sponsor" },
-  { label: "Repo ↗", href: "https://github.com/antoniormrzz/npm-stats" },
-];
 const analytics = import.meta.env.PROD && process.env.GOOGLE_ANALYTICS_ID;
 ---
 
@@ -27,7 +23,7 @@ const analytics = import.meta.env.PROD && process.env.GOOGLE_ANALYTICS_ID;
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
     {(Astro.response.status ?? 200) < 400 ? (
       <link rel="canonical" href={new URL(canonical, Astro.site)} />
     ) : (
@@ -59,27 +55,20 @@ const analytics = import.meta.env.PROD && process.env.GOOGLE_ANALYTICS_ID;
     <header class="top">
       <div class="wrap bar">
         <a class="brand" href="/" aria-label="npmstats home">
-          <img src="/logo.png" alt="" width="57" height="32" />
+          <img src="/mark.svg" alt="" width="40" height="40" />
           <span>npmstats</span>
         </a>
         <nav aria-label="Main" class="desktop">
-          {nav.map((item) => (
-            <a
-              href={item.href}
-              aria-current={
-                Astro.url.pathname === item.href ? "page" : undefined
-              }
-            >
-              {item.label}
-            </a>
-          ))}
+          <NavLinks />
         </nav>
         <details class="mobile">
-          <summary>Menu</summary>
+          <summary>
+            <Bars3Icon className="open-menu" aria-hidden="true" />
+            <XMarkIcon className="close-menu" aria-hidden="true" />
+            Menu
+          </summary>
           <nav aria-label="Mobile">
-            {nav.map((item) => (
-              <a href={item.href}>{item.label}</a>
-            ))}
+            <NavLinks />
           </nav>
         </details>
       </div>
@@ -93,8 +82,23 @@ const analytics = import.meta.env.PROD && process.env.GOOGLE_ANALYTICS_ID;
           Made by{" "}
           <a href="/user/antoniormrzz?period=last-month">Antonio Ramirez</a>
         </span>
-        <a href="/sponsor">Sponsor this project</a>
       </div>
     </footer>
   </body>
 </html>
+
+<script>
+  const menu = document.querySelector<HTMLDetailsElement>(".mobile");
+  if (menu) {
+    document.addEventListener("click", (event) => {
+      if (event.target instanceof Node && !menu.contains(event.target))
+        menu.open = false;
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && menu.open) {
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+      }
+    });
+  }
+</script>

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  displaySeries,
   detailUrl,
   nameFromPath,
   periodOf,
@@ -125,4 +126,17 @@ test("cache deduplicates reads, serves stale during refresh, evicts and retries 
     }),
   );
   assert.equal(await read("fail", load), 5);
+});
+
+test("yearly counts include only days in range across calendar boundaries", () => {
+  const days = [
+    { day: "2025-12-31", downloads: 4 },
+    { day: "2026-01-01", downloads: 3 },
+    { day: "2026-01-02", downloads: 5 },
+  ];
+  assert.deepEqual(displaySeries(days, "last-year"), [
+    { day: "2025-12-01", downloads: 4 },
+    { day: "2026-01-01", downloads: 8 },
+  ]);
+  assert.deepEqual(displaySeries(days, "last-week"), days);
 });

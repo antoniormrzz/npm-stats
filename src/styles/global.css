@@ -61,6 +61,8 @@ a:hover {
   transform: none;
 }
 .top {
+  position: relative;
+  z-index: 4;
   background: var(--deep);
   color: #fff;
 }
@@ -77,9 +79,11 @@ a:hover {
   display: inline-flex;
   align-items: center;
   gap: 0.65rem;
-  font-weight: 760;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
   letter-spacing: -0.045em;
-  font-size: 1.4rem;
+  font-size: 1.75rem;
 }
 .top a,
 .top summary {
@@ -94,6 +98,29 @@ a:hover {
   min-height: 44px;
   border-radius: 0.4rem;
 }
+.top nav svg,
+.mobile summary svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+}
+.top nav a,
+.mobile summary {
+  gap: 0.45rem;
+}
+.mobile summary {
+  border: 1px solid #68847a;
+}
+.mobile summary::-webkit-details-marker {
+  display: none;
+}
+.mobile .close-menu,
+.mobile[open] .open-menu {
+  display: none;
+}
+.mobile[open] .close-menu {
+  display: block;
+}
 .top nav a:hover,
 .top nav a[aria-current="page"] {
   background: #264842;
@@ -104,15 +131,22 @@ a:hover {
 }
 .mobile nav {
   position: absolute;
-  right: 0;
-  z-index: 2;
-  width: 10rem;
-  border-radius: 0.6rem;
-  background: var(--deep);
+  inset-block-start: calc(100% + 0.5rem);
+  inset-inline-end: 0;
+  width: min(16rem, calc(100vw - 2rem));
   padding: 0.4rem;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  box-shadow: 0 12px 34px #0b2b2540;
 }
 .mobile nav a {
   display: flex;
+}
+.top .mobile nav a:hover,
+.top .mobile nav a[aria-current="page"] {
+  background: #e6f1e9;
 }
 footer {
   border-top: 1px solid var(--line);
@@ -230,6 +264,19 @@ input[type="search"] {
   padding: 0.65rem;
   min-height: 44px;
   font-size: 1rem;
+}
+select {
+  appearance: none;
+  padding-inline-end: 2.6rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2336554a' stroke-width='1.7'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 1.1rem;
+  background-position: right 0.85rem center;
+}
+@media (forced-colors: active) {
+  select {
+    appearance: auto;
+  }
 }
 button,
 .button {
@@ -407,8 +454,16 @@ td {
   max-width: 100%;
   overflow: auto;
 }
+.maintainer {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.8rem, 2vw, 1.5rem);
+}
+.identity-text {
+  min-width: 0;
+}
 .avatar {
-  float: right;
+  flex: none;
   border-radius: 20px;
   background: #d8e9de;
 }

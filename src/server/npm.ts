@@ -1,6 +1,7 @@
 import { createCache } from "./cache";
 import {
   groupsOf,
+  hasReadme,
   packageInfo,
   pageItems,
   pointTotal,
@@ -19,15 +20,48 @@ async function json<T>(url: string): Promise<T> {
   if (!response.ok) throw new Error("npm returned " + response.status);
   return response.json() as Promise<T>;
 }
+async function publishedReadme(name: string, version: string, filename = "") {
+  const cdn =
+    process.env.NPMSTATS_PACKAGE_CDN || "https://cdn.jsdelivr.net/npm";
+  const pkg = name.split("/").map(encodeURIComponent).join("/");
+  const file = /^readme(?:[.][a-z0-9]+)?$/i.test(filename)
+    ? filename
+    : "README.md";
+  try {
+    const response = await fetch(
+      cdn +
+        "/" +
+        pkg +
+        "@" +
+        encodeURIComponent(version) +
+        "/" +
+        encodeURIComponent(file),
+      { signal: AbortSignal.timeout(5000) },
+    );
+    if (!response.ok) return;
+    const text = await response.text();
+    if (hasReadme(text)) return text;
+  } catch {
+    // The published file is optional. Registry metadata still renders on a CDN outage.
+  }
+}
 const metadata = createCache<ReturnType<typeof packageInfo>>();
 const ranges = createCache<Download[]>();
 export async function getPackage(name: string, period: Period) {
   const key = encodeURIComponent(name);
   const rangeUrl = downloadsApi + "/downloads/range/" + period + "/" + key;
   const [info, series] = await Promise.all([
-    metadata(key, async () =>
-      packageInfo(await json<Metadata>(registry + "/" + key)),
-    ),
+    metadata(key, async () => {
+      const pack = await json<Metadata>(registry + "/" + key);
+      const info = packageInfo(pack);
+      if (!info.readme)
+        info.readme = await publishedReadme(
+          name,
+          info.version,
+          pack.readmeFilename,
+        );
+      return info;
+    }),
     ranges(
       rangeUrl,
       async () => (await json<{ downloads: Download[] }>(rangeUrl)).downloads,

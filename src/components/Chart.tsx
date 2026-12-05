@@ -1,13 +1,15 @@
 import { SparkLineChart } from "@mui/x-charts/SparkLineChart";
-import type { Download } from "../domain/packages";
+import { countLabel, type Download, type Period } from "../domain/packages";
 
 export default function Chart({
   name,
   series,
   height = 180,
+  period,
 }: {
   name: string;
   series: Download[];
+  period: Period;
   height?: number;
 }) {
   if (!series.length) return <p>No download history available.</p>;
@@ -26,7 +28,8 @@ export default function Chart({
         xAxis={{
           scaleType: "time",
           data: series.map((point) => new Date(point.day)),
-          valueFormatter: (value) => value.toISOString().slice(0, 10),
+          valueFormatter: (value) =>
+            countLabel(value.toISOString().slice(0, 10), period),
         }}
       />
     </div>

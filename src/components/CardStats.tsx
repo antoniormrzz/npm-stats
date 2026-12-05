@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import Chart from "./Chart";
-import { downloadTotal, type Download, type Period } from "../domain/packages";
+import {
+  displaySeries,
+  downloadTotal,
+  type Download,
+  type Period,
+} from "../domain/packages";
 
 export default function CardStats({
   api,
@@ -41,7 +46,12 @@ export default function CardStats({
         <strong>{downloadTotal(series).toLocaleString("en-US")}</strong>
       </p>
       {period !== "last-day" && (
-        <Chart name={name} series={series} height={82} />
+        <Chart
+          name={name}
+          series={displaySeries(series, period)}
+          period={period}
+          height={82}
+        />
       )}
     </>
   );

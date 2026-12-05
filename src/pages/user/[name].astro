@@ -32,7 +32,7 @@ const description =
 <Layout {title} {description} canonical={detailUrl("user", name, period, page)}>
   {data ? (
     <>
-      <header class="identity">
+      <header class="identity maintainer">
         <img
           class="avatar"
           src={
@@ -43,9 +43,11 @@ const description =
           width="72"
           height="72"
         />
-        <span class="caption">npm maintainer</span>
-        <h1>@{name}</h1>
-        <a href={"https://www.npmjs.com/~" + name}>npm profile ↗</a>
+        <div class="identity-text">
+          <span class="caption">npm maintainer</span>
+          <h1>@{name}</h1>
+          <a href={"https://www.npmjs.com/~" + name}>npm profile ↗</a>
+        </div>
       </header>
       <section class="panel">
         <div class="summary">

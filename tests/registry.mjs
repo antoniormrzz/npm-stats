@@ -14,6 +14,13 @@ createServer((req, res) => {
     res.statusCode = status;
     res.end(JSON.stringify(data));
   }
+  if (path === "/files/typescript@1.0.0/README.md") {
+    res.setHeader("Content-Type", "text/markdown");
+    return res.end(
+      '# TypeScript\n\n[Usage](#usage)\n\n## Usage\n\n<details><summary>Example</summary><img src="media/demo.png" alt="Demo" width="32"></details>\n\n| Tool | Version |\n| --- | --- |\n| tsc | 1 |',
+    );
+  }
+  if (path.startsWith("/files/")) return send({}, 404);
   if (path === "/health") return send(true);
   if (path === "/requests") return send(Object.fromEntries(requests));
   requests.set(req.url, (requests.get(req.url) || 0) + 1);
@@ -52,6 +59,8 @@ createServer((req, res) => {
     repository: { url: "git+https://github.com/demo/project.git" },
     homepage: "https://example.org",
     readme:
-      "# Usage\n\nPackage documentation.\n\n```js\nconst total = 60;\n```\n\n![Example](media/demo.png)",
+      path === "/typescript" || path === "/missing-readme"
+        ? ""
+        : "# Usage\n\nPackage documentation.\n\n```js\nconst total = 60;\n```\n\n![Example](media/demo.png)",
   });
 }).listen(4391, "127.0.0.1");

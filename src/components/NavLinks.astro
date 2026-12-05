@@ -1,0 +1,28 @@
+---
+import {
+  MagnifyingGlassIcon,
+  CodeBracketIcon,
+  InformationCircleIcon,
+  HeartIcon,
+} from "@heroicons/react/24/outline";
+const links = [
+  { label: "Search", href: "/", Icon: MagnifyingGlassIcon },
+  {
+    label: "Repository",
+    href: "https://github.com/antoniormrzz/npm-stats",
+    Icon: CodeBracketIcon,
+  },
+  { label: "About", href: "/about", Icon: InformationCircleIcon },
+  { label: "Sponsor", href: "/sponsor", Icon: HeartIcon },
+];
+---
+
+{links.map(({ label, href, Icon }) => (
+  <a
+    href={href}
+    aria-current={Astro.url.pathname === href ? "page" : undefined}
+  >
+    <Icon aria-hidden="true" />
+    {label}
+  </a>
+))}

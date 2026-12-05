@@ -12,7 +12,9 @@ test("built server, metadata, sitemap, caching and registry errors", async ({
     for (const part of [
       "npm Download Statistics for " + pkg,
       "readme-usage",
-      'rel="canonical" href="https://www.npmstats.info/package/' + pkg + '?period=last-month"',
+      'rel="canonical" href="https://www.npmstats.info/package/' +
+        pkg +
+        '?period=last-month"',
       "language-js",
       "raw.githubusercontent.com/demo/project/HEAD/media/demo.png",
       "npm install " + pkg,
@@ -153,4 +155,41 @@ test("accessible pages and responsive navigation", async ({ page }, info) => {
       ),
     ).toBe(true);
   }
+});
+
+test("published README fallback, rich text and yearly summaries", async ({
+  page,
+}) => {
+  await page.goto("/package/typescript?period=last-year");
+  const readme = page.locator(".markdown-body");
+  await expect(
+    readme.getByRole("heading", { name: "TypeScript" }),
+  ).toBeVisible();
+  await expect(readme.getByRole("link", { name: "Usage" })).toHaveAttribute(
+    "href",
+    "#readme-usage",
+  );
+  await expect(readme.locator("#readme-usage")).toBeVisible();
+  await readme.getByText("Example", { exact: true }).click();
+  await expect(readme.getByRole("img", { name: "Demo" })).toHaveAttribute(
+    "width",
+    "32",
+  );
+  await expect(readme.getByRole("table")).toBeVisible();
+  await page.getByText("View monthly counts").click();
+  await expect(page.locator(".data-table tbody tr")).toHaveCount(1);
+  await expect(page.locator(".data-table tbody")).toContainText("Jan 2026");
+  await expect(page.locator(".data-table tbody")).toContainText("60");
+  await page.emulateMedia({ colorScheme: "dark" });
+  const darkBackground = await readme.evaluate(
+    (el) => getComputedStyle(el).backgroundColor,
+  );
+  await page.emulateMedia({ colorScheme: "light" });
+  expect(
+    await readme.evaluate((el) => getComputedStyle(el).backgroundColor),
+  ).not.toEqual(darkBackground);
+  await page.goto("/package/missing-readme");
+  await expect(
+    page.getByRole("link", { name: "Visit homepage" }),
+  ).toBeVisible();
 });

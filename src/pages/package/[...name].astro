@@ -10,6 +10,8 @@ import {
   periodOf,
   detailUrl,
   downloadTotal,
+  displaySeries,
+  countLabel,
 } from "../../domain/packages";
 import { getPackage, Missing } from "../../server/npm";
 const name = nameFromPath(Astro.url.pathname, "package");
@@ -21,6 +23,8 @@ try {
 } catch (error) {
   Astro.response.status = error instanceof Missing ? 404 : 502;
 }
+const series = displaySeries(data?.series ?? [], period);
+const yearly = period === "last-year";
 const title = data
   ? "npm Download Statistics for " +
     name +
@@ -70,20 +74,26 @@ const description =
           <Periods kind="package" {name} {period} />
           {period !== "last-day" && (
             <>
-              <Chart client:only="react" {name} series={data.series} />
+              <Chart client:only="react" {name} {series} {period} />
               <details class="data-table">
-                <summary>View daily counts</summary>
+                <summary>View {yearly ? "monthly" : "daily"} counts</summary>
                 <table>
+                  {yearly && data.series.length > 0 && (
+                    <caption>
+                      Downloads from {data.series[0].day} through{" "}
+                      {data.series[data.series.length - 1].day}
+                    </caption>
+                  )}
                   <thead>
                     <tr>
-                      <th>Date</th>
+                      <th>{yearly ? "Month" : "Date"}</th>
                       <th>Downloads</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {data.series.map((p) => (
+                    {series.map((p) => (
                       <tr>
-                        <td>{p.day}</td>
+                        <td>{countLabel(p.day, period)}</td>
                         <td>{p.downloads.toLocaleString("en-US")}</td>
                       </tr>
                     ))}

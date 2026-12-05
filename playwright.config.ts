@@ -22,6 +22,7 @@ export default defineConfig({
         HOST: "127.0.0.1",
         PORT: "4390",
         NPMSTATS_REGISTRY: api,
+        NPMSTATS_PACKAGE_CDN: api + "/files",
         NPMSTATS_DOWNLOADS: api,
         GOOGLE_ANALYTICS_ID: "",
       },

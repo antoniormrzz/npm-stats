@@ -1,11 +1,21 @@
+import { readmeResourceUrl } from "../domain/readme";
 import Markdown from "react-markdown";
 import raw from "rehype-raw";
-import sanitize from "rehype-sanitize";
+import sanitize, { defaultSchema } from "rehype-sanitize";
 import slug from "rehype-slug";
 import prism from "rehype-prism-plus";
 import gfm from "remark-gfm";
-import "github-markdown-css/github-markdown-light.css";
+import "github-markdown-css/github-markdown.css";
 import "../styles/readme.css";
+
+const schema = {
+  ...defaultSchema,
+  clobberPrefix: "readme-",
+  attributes: {
+    ...defaultSchema.attributes,
+    source: [...(defaultSchema.attributes?.source ?? []), "media"],
+  },
+};
 
 export default function Readme({ text, repo }: { text: string; repo: string }) {
   return (
@@ -13,28 +23,28 @@ export default function Readme({ text, repo }: { text: string; repo: string }) {
       remarkPlugins={[gfm]}
       rehypePlugins={[
         raw,
-        sanitize,
-        [slug, { prefix: "readme-" }],
+        slug,
+        [sanitize, schema],
         [prism, { ignoreMissing: true }],
       ]}
       components={{
-        img: ({ src, alt }) => (
+        img: ({ node: _node, src, alt, ...props }) => (
           <img
+            {...props}
             loading="lazy"
-            alt={alt || ""}
-            src={
-              repo && src?.startsWith("media/")
-                ? repo.replace("github.com", "raw.githubusercontent.com") +
-                  "/HEAD/" +
-                  src
-                : src
-            }
+            alt={alt ?? ""}
+            src={readmeResourceUrl(src, repo, true)}
           />
         ),
-        a: ({ href, children }) => (
-          <a href={href?.startsWith("#") ? "#readme-" + href.slice(1) : href}>
-            {children}
-          </a>
+        a: ({ node: _node, href, ...props }) => (
+          <a
+            {...props}
+            href={
+              href?.startsWith("#")
+                ? "#readme-" + href.slice(1)
+                : readmeResourceUrl(href, repo, false)
+            }
+          />
         ),
       }}
     >

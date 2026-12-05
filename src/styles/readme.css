@@ -281,3 +281,12 @@ pre[class*="language-"] > code[class*="language-"] {
   box-shadow: inset 5px 0 0 #f7d87c;
   z-index: 0;
 }
+
+/* The README follows GitHub's system theme, including its page background. */
+@media (prefers-color-scheme: dark) {
+  .readme .markdown-body {
+    color-scheme: dark;
+    padding: clamp(1rem, 2vw, 2rem);
+    border-radius: 0.5rem;
+  }
+}

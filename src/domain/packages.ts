@@ -46,6 +46,30 @@ export function groupsOf<T>(items: T[], size: number) {
     groups.push(items.slice(i, i + size));
   return groups;
 }
+const monthFormat = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+export function countLabel(day: string, period: Period) {
+  return period === "last-year" ? monthFormat.format(new Date(day)) : day;
+}
+export function displaySeries(series: Download[], period: Period): Download[] {
+  if (period !== "last-year") return series;
+  const months = new Map<string, number>();
+  for (const { day, downloads } of series) {
+    const start = day.slice(0, 7) + "-01";
+    months.set(start, (months.get(start) ?? 0) + downloads);
+  }
+  return Array.from(months, ([day, downloads]) => ({ day, downloads }));
+}
+export function hasReadme(text: unknown): text is string {
+  return (
+    typeof text === "string" &&
+    !!text.trim() &&
+    !/^ERROR: No README data found!?$/i.test(text.trim())
+  );
+}
 export const downloadTotal = (series: Download[]) =>
   series.reduce((n, v) => n + v.downloads, 0);
 type Point = { downloads: number };
@@ -65,6 +89,7 @@ type Manifest = {
   _npmUser?: { name?: string };
 };
 export type Metadata = Manifest & {
+  readmeFilename?: string;
   "dist-tags": Record<string, string>;
   versions: Record<string, Manifest>;
 };
@@ -92,12 +117,11 @@ export function packageInfo(metadata: Metadata) {
       break;
     }
   }
-  const readme =
-    metadata.readme ||
-    manifest.readme ||
-    Object.values(tags)
-      .map((v) => metadata.versions[v]?.readme)
-      .find(Boolean);
+  const readme = [
+    metadata.readme,
+    manifest.readme,
+    ...Object.values(tags).map((v) => metadata.versions[v]?.readme),
+  ].find(hasReadme);
   return { version, publisher: manifest._npmUser?.name, repo, home, readme };
 }
 
