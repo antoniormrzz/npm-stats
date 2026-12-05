@@ -250,3 +250,46 @@ test("tap the verified user directly from the mobile header", async ({
     await context.close();
   }
 });
+
+test("new suggestions start at the top of the list, inline and in the header", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 540, height: 450 });
+  await page.goto("/search?q=first");
+  for (const surface of ["main", ".registry-dialog"]) {
+    if (surface === ".registry-dialog")
+      await page.getByRole("link", { name: "Search", exact: true }).click();
+    const root = page.locator(surface);
+    const input = root.getByRole("searchbox");
+    const list = root.locator(".search-popup");
+    await input.fill("collision-first");
+    await expect(list.getByRole("link").first()).toHaveAccessibleName(
+      "@collision-first User",
+    );
+    const bottom = await list.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      return el.scrollTop;
+    });
+    expect(bottom).toBeGreaterThan(0);
+    await input.fill("collision-second");
+    await expect(list.getByRole("link").first()).toHaveAccessibleName(
+      "@collision-second User",
+    );
+    expect(await list.evaluate((el) => el.scrollTop)).toBe(0);
+    await input.press("Escape");
+  }
+});
+
+test("submitting new keywords opens the full results page at the top", async ({ page }) => {
+  await page.goto("/search?q=start");
+  const input = page.getByRole("main").getByRole("searchbox");
+  await input.fill("new keywords");
+  const before = await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    return window.scrollY;
+  });
+  expect(before).toBeGreaterThan(0);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/search\?q=new\+keywords$/);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});

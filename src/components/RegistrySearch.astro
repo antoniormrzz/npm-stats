@@ -119,6 +119,7 @@ const { id, value = "" } = Astro.props;
         all.className = "all-results";
         popup.append(all);
         popup.hidden = false;
+        popup.scrollTop = 0;
         status.textContent = summary;
       }
       function schedule() {

@@ -7,61 +7,189 @@ interface Props {
   period: Period;
 }
 const { rows, total, period } = Astro.props;
-const format = new Intl.NumberFormat("en-US", {
+const leaders = rows.slice(0, 5);
+const leaderTotal = leaders.reduce((sum, row) => sum + row.downloads, 0);
+const others = total - leaderTotal;
+const percent = new Intl.NumberFormat("en-US", {
   style: "percent",
   maximumFractionDigits: 2,
 });
+const share = (count: number) => (total ? percent.format(count / total) : "—");
+const palette = ["#81b4ee", "#60c4ae", "#e0b66e", "#bba0e1", "#e39789"];
+const categories = leaders.map((row, i) => ({
+  ...row,
+  color: palette[i],
+  href: detailUrl("package", row.name, period),
+}));
+if (others > 0)
+  categories.push({
+    name: "Others",
+    downloads: others,
+    color: "#516075",
+    href: "",
+  });
+let consumed = 0;
+const slices = categories
+  .filter((row) => row.downloads > 0)
+  .map((row) => {
+    const start = consumed;
+    consumed += row.downloads;
+    return {
+      ...row,
+      offset: (100 * start) / total,
+      length: (100 * row.downloads) / total,
+    };
+  });
+const groupLabel =
+  leaders.length === 1 ? "Top package" : "Top " + leaders.length;
 ---
 
 <section aria-labelledby="leaders-title" class="panel leaders">
   <h2 id="leaders-title">Top packages by downloads</h2>
-  <table>
-    <thead>
-      <tr>
-        <th scope="col">Package</th>
-        <th scope="col">Downloads</th>
-        <th scope="col">Share of measured total</th>
-      </tr>
-    </thead>
-    <tbody>
-      {rows.slice(0, 5).map((row) => (
+  <div class:list={["breakdown", { "has-chart": total > 0 }]}>
+    {total > 0 && (
+      <svg
+        class="share-chart"
+        viewBox="0 0 200 200"
+        role="img"
+        aria-labelledby="share-title"
+      >
+        <title id="share-title">{groupLabel} account{leaders.length === 1 ? "s" : ""} for {share(leaderTotal)} of measured downloads. The table lists each share.</title>
+        <g transform="rotate(-90 100 100)" fill="none" stroke-width="28">
+          {slices.map((slice) => (
+            <circle
+              cx="100"
+              cy="100"
+              r="81"
+              pathLength="100"
+              stroke={slice.color}
+              stroke-dasharray={
+                slice.length < 100
+                  ? slice.length + " " + (100 - slice.length)
+                  : undefined
+              }
+              stroke-dashoffset={-slice.offset}
+            >
+              <title>{slice.name} · {share(slice.downloads)} · {slice.downloads.toLocaleString("en-US")} downloads</title>
+            </circle>
+          ))}
+        </g>
+        <text x="100" y="97" text-anchor="middle" class="chart-share">
+          {share(leaderTotal)}
+        </text>
+        <text x="100" y="119" text-anchor="middle" class="chart-label">
+          {groupLabel}
+        </text>
+      </svg>
+    )}
+    <table>
+      <thead>
         <tr>
-          <th scope="row">
-            <a href={detailUrl("package", row.name, period)}>{row.name}</a>
+          <th scope="col">Package</th>
+          <th scope="col" class="downloads">
+            Downloads
           </th>
-          <td>{row.downloads.toLocaleString("en-US")}</td>
-          <td>{total ? format.format(row.downloads / total) : "—"}</td>
+          <th scope="col">
+            Share<span class="sr-only"> of measured total</span>
+          </th>
         </tr>
-      ))}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {categories.map((row) => (
+          <tr>
+            <th scope="row">
+              <span class="legend-entry">
+                <i
+                  aria-hidden="true"
+                  style={{ backgroundColor: row.color }}
+                ></i>
+                {row.href ? <a href={row.href}>{row.name}</a> : row.name}
+              </span>
+            </th>
+            <td class="downloads">{row.downloads.toLocaleString("en-US")}</td>
+            <td>{share(row.downloads)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
 </section>
 <style>
   .leaders {
     margin-top: 1.4rem;
+    container: ranking / inline-size;
   }
-  .leaders table {
-    margin-top: 1rem;
+  .breakdown {
+    margin-top: 0.9rem;
+  }
+  .has-chart {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(10rem, 28%);
+    grid-template-areas: "table chart";
+    align-items: center;
+    gap: clamp(1.5rem, 4cqi, 3rem);
+  }
+  .share-chart {
+    grid-area: chart;
+    justify-self: center;
+    width: min(100%, 14rem);
+    height: auto;
+    display: block;
+  }
+  .share-chart circle:hover {
+    filter: brightness(1.15);
+  }
+  .chart-share {
+    fill: var(--ink);
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+  }
+  .chart-label {
+    fill: var(--muted);
+    font-size: 13px;
+    font-weight: 550;
+  }
+  table {
+    grid-area: table;
     font-size: 0.93rem;
     font-variant-numeric: tabular-nums;
   }
-  .leaders thead th {
+  thead th {
     color: var(--muted);
     font-size: 0.8rem;
   }
-  .leaders :is(td, th):not(:first-child) {
+  :is(td, th):not(:first-child) {
     text-align: right;
+    white-space: nowrap;
   }
-  .leaders tbody th {
+  .legend-entry {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
     overflow-wrap: anywhere;
   }
-  @media (max-width: 35rem) {
-    .leaders table {
-      font-size: 0.85rem;
+  .legend-entry i {
+    width: 0.62rem;
+    height: 0.62rem;
+    flex: none;
+    border-radius: 50%;
+  }
+  @container ranking (max-width: 36rem) {
+    .has-chart {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "chart" "table";
+      gap: 0.8rem;
     }
-    .leaders th,
-    .leaders td {
-      padding: 0.4rem 0.2rem;
+    .share-chart {
+      width: min(100%, 11rem);
+    }
+    .downloads {
+      display: none;
+    }
+    th,
+    td {
+      padding: 0.45rem 0.2rem;
     }
   }
 </style>

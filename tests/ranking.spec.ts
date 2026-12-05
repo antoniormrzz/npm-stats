@@ -1,13 +1,33 @@
 import { test, expect } from "@playwright/test";
 test("sort the entire maintainer listing and retain the order across pages and periods", async ({
   page,
-}) => {
+}, info) => {
   await page.goto("/user/many?period=last-week");
   await page.getByLabel("Package order").selectOption("downloads");
   const leaders = page.getByRole("region", {
     name: "Top packages by downloads",
   });
-  await expect(leaders.locator("tbody tr")).toHaveCount(5);
+  const chart = leaders.getByRole("img", { name: /Top 5 account for 1.99%/ });
+  await expect(chart).toBeVisible();
+  await expect(chart.locator("circle")).toHaveCount(6);
+  await expect(leaders.locator("tbody tr")).toHaveCount(6);
+  await expect(leaders.locator("tbody tr").last()).toContainText("98.01%");
+  await expect(
+    leaders.getByRole("rowheader", { name: "Others" }),
+  ).toBeVisible();
+  const plot = (await chart.boundingBox())!;
+  const table = (await leaders.getByRole("table").boundingBox())!;
+  if (info.project.name === "mobile") {
+    expect(plot.y + plot.height).toBeLessThanOrEqual(table.y);
+    await expect(
+      leaders.getByRole("columnheader", { name: "Downloads" }),
+    ).toHaveCount(0);
+  } else {
+    expect(plot.x).toBeGreaterThanOrEqual(table.x + table.width);
+    await expect(
+      leaders.getByRole("columnheader", { name: "Downloads" }),
+    ).toBeVisible();
+  }
   await expect(leaders.locator("tbody tr").first()).toContainText("0.4%");
   await expect(page.locator(".listing li").nth(2)).toContainText("item-10");
   const pager = page.getByRole("navigation", { name: "Pagination" });
@@ -26,4 +46,22 @@ test("sort the entire maintainer listing and retain the order across pages and p
   await expect(
     page.getByRole("link", { name: "Evan You’s most downloaded packages" }),
   ).toHaveAttribute("href", "/user/yyx990803?period=last-month&sort=downloads");
+});
+
+test("a single measured package fills the chart and unmeasured profiles have no slices", async ({
+  page,
+}) => {
+  await page.goto("/user/owner?sort=downloads");
+  const ranking = page.getByRole("region", {
+    name: "Top packages by downloads",
+  });
+  await expect(
+    ranking.getByRole("img", { name: /Top package accounts for 100%/ }),
+  ).toBeVisible();
+  await expect(ranking.locator("circle")).toHaveCount(1);
+  await expect(ranking.getByRole("rowheader", { name: "Others" })).toHaveCount(
+    0,
+  );
+  await page.goto("/user/scoped?sort=downloads");
+  await expect(ranking.getByRole("img")).toHaveCount(0);
 });
