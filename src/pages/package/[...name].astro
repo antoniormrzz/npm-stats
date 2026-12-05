@@ -61,7 +61,27 @@ const description =
   " using npm, Yarn, pnpm, Bun, and Deno.";
 ---
 
-<Layout {title} {description} canonical={detailUrl("package", name, period)}>
+<Layout
+  {title}
+  {description}
+  canonical={detailUrl("package", name, period)}
+  share={
+    data && {
+      kind: "package",
+      name,
+      period,
+      summary:
+        "Version " +
+        data.version +
+        "." +
+        (history?.total != null
+          ? " " +
+            history.total.toLocaleString("en-US") +
+            " npm downloads for this period."
+          : ""),
+    }
+  }
+>
   {data ? (
     <>
       <header class="identity">

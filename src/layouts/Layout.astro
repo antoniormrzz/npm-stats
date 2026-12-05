@@ -2,6 +2,7 @@
 import "@fontsource-variable/inter";
 import "../styles/global.css";
 import NavLinks from "../components/NavLinks.astro";
+import ShareMeta, { type ShareDetails } from "../components/ShareMeta.astro";
 import RegistrySearch from "../components/RegistrySearch.astro";
 import {
   MagnifyingGlassIcon,
@@ -12,11 +13,13 @@ interface Props {
   title?: string;
   description?: string;
   canonical?: string;
+  share?: ShareDetails;
 }
 const {
   title = "npm Download Statistics & Trends | Track npm Packages & Users",
   description = "Explore npm download statistics, trends, and insights. Search for any npm package or user. Get installation and removal instructions for npm, Yarn, and pnpm, including dev dependencies and global packages.",
   canonical = Astro.url.pathname,
+  share,
 } = Astro.props;
 const analytics = import.meta.env.PROD && process.env.GOOGLE_ANALYTICS_ID;
 ---
@@ -28,6 +31,9 @@ const analytics = import.meta.env.PROD && process.env.GOOGLE_ANALYTICS_ID;
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {share && (Astro.response.status ?? 200) < 400 && (
+      <ShareMeta {...share} {canonical} />
+    )}
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
     {(Astro.response.status ?? 200) < 400 ? (
       <link rel="canonical" href={new URL(canonical, Astro.site)} />

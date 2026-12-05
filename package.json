@@ -26,6 +26,7 @@
     "rehype-sanitize": "^6",
     "rehype-slug": "^6.0.0",
     "remark-gfm": "^4.0.0",
+    "sharp": "^0.35.6",
     "spdx-expression-parse": "^4.0.0",
     "typescript": "^5.4.3"
   },

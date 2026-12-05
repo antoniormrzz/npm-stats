@@ -1,0 +1,34 @@
+---
+import { periods, type Kind, type Period } from "../domain/packages";
+export interface ShareDetails {
+  kind: Kind;
+  name: string;
+  period: Period;
+  summary: string;
+}
+interface Props extends ShareDetails {
+  canonical: string;
+}
+const { kind, name, period, summary, canonical } = Astro.props;
+const handle = kind === "user" ? "@" + name : name;
+const title = handle + " · " + periods[period] + " npm downloads";
+const image = new URL("/share/" + kind + ".png", Astro.site);
+image.search = new URLSearchParams({ name, period }).toString();
+const alt = title + ". " + summary;
+---
+
+<meta property="og:type" content={kind === "user" ? "profile" : "website"} />
+<meta property="og:site_name" content="npmstats" />
+<meta property="og:url" content={new URL(canonical, Astro.site)} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={summary} />
+<meta property="og:image" content={image} />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content={alt} />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={summary} />
+<meta name="twitter:image" content={image} />
+<meta name="twitter:image:alt" content={alt} />
