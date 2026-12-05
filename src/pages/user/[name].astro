@@ -1,5 +1,8 @@
 ---
 import { listingOrder, orderListings, sortModes } from "../../domain/listings";
+import BadgeTip from "../../components/BadgeTip.astro";
+import ReachShield from "../../components/ReachShield.astro";
+import { reachTier } from "../../domain/reach";
 import Pagination from "../../components/Pagination.astro";
 import { avatarUrl } from "../../domain/packages";
 import Ranking from "../../components/Ranking.astro";
@@ -28,6 +31,7 @@ try {
 } catch (error) {
   Astro.response.status = error instanceof Missing ? 404 : 502;
 }
+const tier = reachTier(data?.monthlyDownloads);
 const stats = data?.stats;
 const measured = new Map(stats?.ranked.map((r) => [r.name, r.downloads]));
 const top = stats?.ranked.slice(0, 50) ?? [];
@@ -70,6 +74,28 @@ const description =
             >
               <i class="npm-mini" aria-hidden="true" />
             </a>
+            <BadgeTip
+              id="reach-details"
+              label={"Monthly download tier: " + tier.label}
+              tone="reach-badge"
+            >
+              <span slot="mark" class="reach-mark">
+                <ReachShield tier={tier.id} />
+                {tier.label}
+              </span>
+              <strong>Monthly download tier</strong>
+              <span>
+                {data.monthlyDownloads === undefined
+                  ? "npm has not reported a complete monthly count for this portfolio."
+                  : data.monthlyDownloads.toLocaleString("en-US") +
+                    " downloads across " +
+                    data.count.toLocaleString("en-US") +
+                    " listed packages, including scoped packages."}
+              </span>
+              <a slot="action" href="/about#maintainer-tiers">
+                Tier thresholds
+              </a>
+            </BadgeTip>
           </div>
         </div>
       </header>

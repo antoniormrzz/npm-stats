@@ -1187,9 +1187,54 @@ badge-tip:not([data-dismissed]):is(:hover, :focus-within) .badge-flyout {
 .packages-heading h2 {
   margin: 0;
 }
-.packages-heading .npm-profile {
+.profile-actions .npm-profile {
   width: 34px;
   min-height: 34px;
+}
+.profile-actions,
+.reach-mark,
+.tier-key li {
+  display: flex;
+  align-items: center;
+}
+.profile-actions {
+  position: relative;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+.profile-actions badge-tip {
+  position: static;
+}
+.profile-actions .badge-flyout {
+  width: min(16rem, 100%);
+  min-width: min(15rem, 100%);
+}
+.profile-actions .reach-badge {
+  background: none;
+  border: 0;
+  padding: 0 0.25rem;
+  color: var(--ink);
+  cursor: help;
+}
+.reach-mark {
+  gap: 0.35rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+.tier-key {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  gap: 0.65rem;
+  list-style: none;
+  padding: 0;
+}
+.tier-key li {
+  gap: 0.5rem;
+}
+.tier-key small {
+  display: block;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 .resource-links svg,
 .icon-action svg {

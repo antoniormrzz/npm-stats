@@ -1,4 +1,6 @@
 ---
+import ReachShield from "../components/ReachShield.astro";
+import { reachTiers } from "../domain/reach";
 import Layout from "../layouts/Layout.astro";
 import { ArrowUpRightIcon, BanknotesIcon } from "@heroicons/react/20/solid";
 ---
@@ -31,6 +33,30 @@ import { ArrowUpRightIcon, BanknotesIcon } from "@heroicons/react/20/solid";
       maintainer pages, both windows use the same set of up to 50 measured
       packages.
     </p>
+    <h2 id="maintainer-tiers">Maintainer tiers</h2>
+    <p>
+      The shield uses npm’s monthly download count for every package listed
+      under a maintainer, including scoped packages. Each co-maintainer receives
+      the package’s full count. The same thresholds apply on every chart period.
+      Incomplete registry coverage shows “Tier unavailable”.
+    </p>
+    <ul class="tier-key">
+      {reachTiers.toReversed().map((t) => (
+        <li>
+          <ReachShield tier={t.id} />
+          <span>
+            <strong>{t.label}</strong>
+            <small>
+              {t.minimum
+                ? new Intl.NumberFormat("en-US", {
+                    notation: "compact",
+                  }).format(t.minimum) + "+"
+                : "Under 100K"}
+            </small>
+          </span>
+        </li>
+      ))}
+    </ul>
     <h2>Data requests</h2>
     <p>
       Your browser contacts npm for chart history and jsDelivr when you select

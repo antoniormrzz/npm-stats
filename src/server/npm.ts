@@ -1,3 +1,4 @@
+import { monthlyPortfolio } from "../domain/reach";
 import type { Listing } from "../domain/listings";
 import {
   releaseCatalog,
@@ -149,7 +150,10 @@ export async function getPackage(name: string, period: Period) {
   return { ...info, history };
 }
 
-type SearchResult = { total: number; objects: { package: Listing }[] };
+type SearchResult = {
+  total: number;
+  objects: { package: Listing; downloads?: { monthly?: number } }[];
+};
 export const normalizeQuery = (q: string) => q.trim().replace(/\s+/g, " ");
 const searches = createCache<{ total: number; packages: Listing[] }>();
 export function searchPackages(text: string, page: number) {
@@ -168,7 +172,7 @@ export function searchPackages(text: string, page: number) {
     };
   });
 }
-const listings = createCache<Listing[]>();
+const listings = createCache<Awaited<ReturnType<typeof listPackages>>>();
 type Snapshot = { ranked: Ranked[]; range?: Window; total: number };
 const counts = createCache<Snapshot>();
 async function listPackages(name: string) {
@@ -184,19 +188,21 @@ async function listPackages(name: string) {
     return json<SearchResult>(registry + "/-/v1/search?" + q);
   };
   const first = await search(0);
-  const entries = first.objects.map((row) => row.package);
-  for (let from = 250; from < first.total; from += 250) {
-    const next = await search(from);
-    entries.push(...next.objects.map((row) => row.package));
+  const entries = new Map<string, Listing>();
+  const monthly = new Map<string, number | undefined>();
+  function collect(result: SearchResult) {
+    for (const { package: p, downloads } of result.objects) {
+      entries.set(p.name, { name: p.name, date: p.date, version: p.version });
+      monthly.set(p.name, downloads?.monthly);
+    }
   }
-  return [
-    ...new Map(
-      entries.map((p) => [
-        p.name,
-        { name: p.name, date: p.date, version: p.version },
-      ]),
-    ).values(),
-  ];
+  collect(first);
+  for (let from = 250; from < first.total; from += 250)
+    collect(await search(from));
+  return {
+    entries: [...entries.values()],
+    monthlyDownloads: monthlyPortfolio(monthly, first.total),
+  };
 }
 // Give a failed group one retry inside the original request deadline.
 async function pointGroup(url: string) {
@@ -322,7 +328,9 @@ async function snapshot(
 
 export async function getUser(name: string, period: Period, page: number) {
   if (!page) throw new Missing();
-  const entries = await listings(name, () => listPackages(name));
+  const { entries, monthlyDownloads } = await listings(name, () =>
+    listPackages(name),
+  );
   const names = entries.map((e) => e.name);
   const packages = pageItems(names, page);
   if (!packages.length) throw new Missing();
@@ -336,6 +344,7 @@ export async function getUser(name: string, period: Period, page: number) {
     packages,
     entries,
     names,
+    monthlyDownloads,
     count: names.length,
     pages: Math.ceil(names.length / 10),
     stats,

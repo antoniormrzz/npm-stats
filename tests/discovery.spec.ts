@@ -349,3 +349,28 @@ test("linked author, five avatar overflow, resource icons and focusable license 
   ).toHaveCount(0);
   await expect(resources).not.toContainText("↗");
 });
+
+test("monthly reach includes scoped downloads, survives period switches, and explains missing coverage", async ({
+  page,
+}) => {
+  for (const period of ["last-day", "last-year"]) {
+    await page.goto("/user/tier-demo?period=" + period);
+    const badge = page.getByRole("button", {
+      name: "Monthly download tier: Wood",
+    });
+    await badge.focus();
+    await expect(page.getByRole("tooltip")).toContainText(
+      "100,000 downloads across 2 listed packages",
+    );
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("tooltip")).toBeHidden();
+  }
+  await page.goto("/user/sort-example");
+  await expect(
+    page.getByRole("button", {
+      name: "Monthly download tier: Tier unavailable",
+    }),
+  ).toBeVisible();
+  await page.goto("/about#maintainer-tiers");
+  await expect(page.locator(".tier-key li")).toHaveCount(7);
+});

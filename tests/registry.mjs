@@ -42,12 +42,6 @@ const server = createServer(async (req, res) => {
       "# Angular Material\n\nThe sources are in the [Angular Material](https://github.com/angular/components) repo.",
     );
   }
-  if (path === "/@angular/material")
-    return send({
-      "dist-tags": { latest: "22.3.2" },
-      versions: { "22.3.2": {} },
-      homepage: "https://material.angular.dev",
-    });
   if (path.startsWith("/files/")) return send({}, 404);
   if (path === "/health") return send(true);
   if (path === "/requests") return send(Object.fromEntries(requests));
@@ -139,6 +133,14 @@ const server = createServer(async (req, res) => {
       });
     }
     const user = term.slice("maintainer:".length);
+    if (user === "tier-demo")
+      return send({
+        total: 2,
+        objects: [
+          { package: { name: "demo" }, downloads: { monthly: 80_000 } },
+          { package: { name: "@team/other" }, downloads: { monthly: 20_000 } },
+        ],
+      });
     if (user === "sort-example")
       return send({
         total: 3,
@@ -326,7 +328,7 @@ const server = createServer(async (req, res) => {
     return send({
       "dist-tags": { latest: fixture.version },
       versions: { [fixture.version]: fixture },
-      readme: "# " + path.slice(1),
+      readme: path === "/@angular/material" ? undefined : "# " + path.slice(1),
     });
   return send({
     "dist-tags": { latest: "1.0.0" },
