@@ -44,6 +44,17 @@ test("top 50 exports survive one failed group and use a fixed comparison cohort"
     await expect(page.locator(".market-change strong")).toHaveText(
       (change ? "↑ +" : "") + ((100 * change) / previous).toFixed(1) + "%",
     );
+    const plot = page.locator(".stock-plot");
+    await expect(plot.locator("svg g rect")).toHaveCount(
+      period === "last-year" ? 12 : days,
+    );
+    const cursor = plot.getByRole("slider");
+    await cursor.focus();
+    await page.keyboard.press("End");
+    await expect(cursor).toHaveAttribute(
+      "aria-valuetext",
+      /2026-12-31.*downloads/,
+    );
     // The ranking panel is optional and can be reverted independently of CSV.
     const hasRankings = await page
       .getByRole("link", { name: "Most downloaded" })
@@ -67,7 +78,17 @@ test("top 50 exports survive one failed group and use a fixed comparison cohort"
       await page.getByRole("link", { name: "Registry order" }).click();
     expect(await groupReads()).toEqual([1, 2]);
   }
-  await page.goto("/user/cohort-failed-" + info.project.name);
+  const interruptedOwner = "cohort-failed-" + info.project.name;
+  await page.goto("/user/" + interruptedOwner);
   await expect(page.getByRole("link", { name: "Retry counts" })).toBeVisible();
   await expect(page.locator("a[download]")).toHaveCount(0);
+  await page.getByRole("link", { name: "Retry counts" }).click();
+  await expect(
+    page.getByRole("link", { name: "Export top 50 CSV" }),
+  ).toBeVisible();
+  await expect(page.locator(".stock-plot svg g rect")).toHaveCount(30);
+  const recovered = Object.entries(await logs()).filter(([path]) =>
+    path.startsWith("/downloads/point/last-month/" + interruptedOwner + "-"),
+  );
+  expect(recovered.map(([, calls]) => calls)).toEqual([1, 3]);
 });

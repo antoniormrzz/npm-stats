@@ -7,5 +7,7 @@ export default defineConfig({
   output: "server",
   adapter: node({ mode: "standalone" }),
   integrations: [react()],
+  // npm ci replaces node_modules. Keep the running dev server's browser modules.
+  vite: { cacheDir: ".astro/vite" },
   devToolbar: { enabled: false },
 });

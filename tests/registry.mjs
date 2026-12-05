@@ -91,9 +91,16 @@ const server = createServer(async (req, res) => {
     if (
       op === "point" &&
       names[0].endsWith("-128") &&
-      (names[0].includes("failed") || requests.get(req.url) === 1)
-    )
+      (names[0].includes("failed")
+        ? requests.get(req.url) <= 2
+        : requests.get(req.url) === 1)
+    ) {
+      if (period === "last-year" && !names[0].includes("failed")) {
+        res.setHeader("Retry-After", "0");
+        return send({}, 429);
+      }
       return send({}, 503);
+    }
     const day = (ms) => new Date(ms).toISOString().slice(0, 10);
     const result = names.map((name) => {
       const index = Number(name.split("-").at(-1));

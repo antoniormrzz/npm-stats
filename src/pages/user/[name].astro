@@ -149,13 +149,15 @@ const description =
                   Total downloads:{" "}
                   <strong>{measured.get(pkg)!.toLocaleString("en-US")}</strong>
                 </p>
-              ) : (
+              ) : stats ? (
                 <CardStats
                   client:visible
                   api={downloadsApi}
                   name={pkg}
                   {period}
                 />
+              ) : (
+                <p>Download count unavailable.</p>
               )}
             </li>
           ))}

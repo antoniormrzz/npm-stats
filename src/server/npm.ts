@@ -1,4 +1,5 @@
 import { retryAfterTime } from "../domain/retry";
+import { setTimeout as delay } from "node:timers/promises";
 import { createCache } from "./cache";
 import {
   hasReadme,
@@ -25,10 +26,11 @@ export class Missing extends Error {}
 const retryAfter = new Map<string, number>();
 const timeoutMs = Number(process.env.NPMSTATS_TIMEOUT_MS) || 15_000;
 class TemporaryFailure extends Error {}
+class RateLimit extends TemporaryFailure {}
 async function json<T>(url: string, timeout = timeoutMs): Promise<T> {
   const origin = new URL(url).origin;
   if ((retryAfter.get(origin) ?? 0) > Date.now())
-    throw new Error("Upstream rate limit");
+    throw new RateLimit("Upstream rate limit");
   const response = await fetch(url, { signal: AbortSignal.timeout(timeout) });
   if (
     response.status === 429 ||
@@ -36,8 +38,12 @@ async function json<T>(url: string, timeout = timeoutMs): Promise<T> {
   ) {
     retryAfter.set(
       origin,
-      retryAfterTime(response.headers.get("Retry-After"), Date.now()),
+      Math.max(
+        retryAfter.get(origin) ?? 0,
+        retryAfterTime(response.headers.get("Retry-After"), Date.now()),
+      ),
     );
+    throw new RateLimit("Upstream rate limit");
   }
   if (response.status === 404) throw new Missing();
   if (response.status >= 500)
@@ -127,57 +133,113 @@ async function pointGroup(url: string) {
   try {
     return await json<Result>(url);
   } catch (error) {
-    const remaining = deadline - Date.now();
-    if (
-      !(error instanceof TemporaryFailure || error instanceof TypeError) ||
-      remaining <= 0
-    )
+    if (!(error instanceof TemporaryFailure || error instanceof TypeError))
       throw error;
+    if (error instanceof RateLimit) {
+      const retryAt = retryAfter.get(new URL(url).origin) ?? 0;
+      // npm sometimes sends Retry-After: 0. Give the limited group a short pause.
+      const wait = Math.max(500, retryAt - Date.now());
+      if (Date.now() + wait >= deadline) throw error;
+      await delay(wait);
+    }
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw error;
     return json<Result>(url, remaining);
   }
 }
 
-async function snapshot(names: string[], period: Period): Promise<Snapshot> {
-  const ranked: Ranked[] = [];
+type MeasuredGroup = { range?: Window; rows: Ranked[] };
+async function measureGroup(
+  names: string[],
+  period: Period,
+): Promise<MeasuredGroup> {
+  const url =
+    downloadsApi +
+    "/downloads/point/" +
+    period +
+    "/" +
+    names.map(encodeURIComponent).join(",");
+  let payload;
+  try {
+    payload = await pointGroup(url);
+  } catch (error) {
+    if (error instanceof Missing && names.length === 1) return { rows: [] };
+    throw error;
+  }
+  const rows: Ranked[] = [];
   let range: Window | undefined;
-  const groups = batches(names);
-  // Run at most two bulk requests at once. A failed wave stops further work.
-  for (let i = 0; i < groups.length; i += 2) {
-    await Promise.all(
-      groups.slice(i, i + 2).map(async (group) => {
-        let payload: Point | Record<string, Point | null>;
-        try {
-          payload = await pointGroup(
-            downloadsApi +
-              "/downloads/point/" +
-              period +
-              "/" +
-              group.map(encodeURIComponent).join(","),
-          );
-        } catch (error) {
-          if (error instanceof Missing && group.length === 1) return;
-          throw error;
-        }
-        for (const name of group) {
-          const row =
-            group.length === 1
-              ? (payload as Point)
-              : (payload as Record<string, Point | null>)[name];
-          if (row === null) continue;
-          if (
-            !row ||
-            !Number.isSafeInteger(row.downloads) ||
-            row.downloads < 0 ||
-            !validWindow(row.start, row.end, period)
-          )
-            throw Error("Invalid npm point response");
-          if (range && (range.start !== row.start || range.end !== row.end))
-            throw Error("Inconsistent npm dates");
-          range = { start: row.start, end: row.end };
-          ranked.push({ name, downloads: row.downloads });
-        }
+  for (const name of names) {
+    const point =
+      names.length === 1
+        ? (payload as Point)
+        : (payload as Record<string, Point | null>)[name];
+    if (point === null) continue;
+    if (
+      !point ||
+      !Number.isSafeInteger(point.downloads) ||
+      point.downloads < 0 ||
+      !validWindow(point.start, point.end, period)
+    )
+      throw Error("Invalid npm point response");
+    if (range && (range.start !== point.start || range.end !== point.end))
+      throw Error("Inconsistent npm dates");
+    range = { start: point.start, end: point.end };
+    rows.push({ name, downloads: point.downloads });
+  }
+  return { range, rows };
+}
+
+// Keep only interrupted snapshots. A retry can finish the missing groups without
+// spending npm's request quota on groups it has already measured.
+const interrupted = new Map<
+  string,
+  { expires: number; measured: Map<number, MeasuredGroup> }
+>();
+async function snapshot(
+  key: string,
+  names: string[],
+  period: Period,
+): Promise<Snapshot> {
+  const saved = interrupted.get(key);
+  interrupted.delete(key);
+  const progress =
+    saved && saved.expires > Date.now()
+      ? saved
+      : {
+          expires: Date.now() + 120_000,
+          measured: new Map<number, MeasuredGroup>(),
+        };
+  const { measured } = progress;
+  const remaining = batches(names)
+    .map((group, index) => ({ group, index }))
+    .filter(({ index }) => !measured.has(index));
+  for (let i = 0; i < remaining.length; i += 2) {
+    const wave = await Promise.allSettled(
+      remaining.slice(i, i + 2).map(async ({ group, index }) => {
+        measured.set(index, await measureGroup(group, period));
       }),
     );
+    const failure = wave.find((result) => result.status === "rejected");
+    if (failure?.status === "rejected") {
+      if (measured.size && failure.reason instanceof TemporaryFailure) {
+        interrupted.set(key, progress);
+        if (interrupted.size > 16)
+          interrupted.delete(interrupted.keys().next().value!);
+      }
+      throw failure.reason;
+    }
+  }
+  const ranked: Ranked[] = [];
+  let range: Window | undefined;
+  for (const group of measured.values()) {
+    if (!group.range) continue;
+    if (
+      range &&
+      (range.start !== group.range.start || range.end !== group.range.end)
+    )
+      throw Error("Inconsistent npm dates");
+    range = group.range;
+    ranked.push(...group.rows);
   }
   return {
     ranked: rankDownloads(ranked),
@@ -193,9 +255,10 @@ export async function getUser(name: string, period: Period, page: number) {
   if (!packages.length) throw new Missing();
   const eligible = names.filter((n) => !n.startsWith("@"));
   // A changed package listing invalidates the snapshot independently of its TTL.
-  const stats = await counts(JSON.stringify([name, period, eligible]), () =>
-    snapshot(eligible, period),
-  ).catch(() => undefined);
+  const key = JSON.stringify([name, period, eligible]);
+  const stats = await counts(key, () => snapshot(key, eligible, period)).catch(
+    () => undefined,
+  );
   return {
     packages,
     names,
