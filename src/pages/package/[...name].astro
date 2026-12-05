@@ -1,4 +1,5 @@
 ---
+import { offersRootImport } from "../../domain/install-details";
 import PackageMarket from "../../components/PackageMarket";
 import type { ReleaseGraph } from "../../domain/releases";
 import ReleaseExplorer from "../../components/ReleaseExplorer";
@@ -27,6 +28,7 @@ try {
   Astro.response.status = error instanceof Missing ? 404 : 502;
 }
 const selected = Astro.url.searchParams.get("depVersion");
+const from = Astro.url.searchParams.get("depFrom") || undefined;
 let graph: ReleaseGraph | undefined = data
     ? (data.initialGraph ?? {
         version: data.version,
@@ -40,7 +42,7 @@ const includePre =
   !!selected?.split("+")[0].includes("-");
 if (selected && data)
   try {
-    graph = await releaseSelection(name, selected, includePre);
+    graph = await releaseSelection(name, selected, includePre, from);
   } catch {
     unavailable = true;
     graph = { version: selected, date: undefined, branches: [] };
@@ -54,11 +56,12 @@ const title = data
     " as dev dependency or globally"
   : "Package unavailable | npmstats";
 const description =
+  data?.description ||
   "Discover detailed npm download statistics and insights for Package " +
-  name +
-  ". Learn how to install and remove Package " +
-  name +
-  " using npm, Yarn, pnpm, Bun, and Deno.";
+    name +
+    ". Learn how to install and remove Package " +
+    name +
+    " using npm, Yarn, pnpm, Bun, and Deno.";
 ---
 
 <Layout
@@ -86,6 +89,9 @@ const description =
     <>
       <header class="identity">
         <h1>{name}</h1>
+        {data.description && (
+          <p class="package-description">{data.description}</p>
+        )}
         <div class="meta-row">
           <code class="meta-badge version-badge">v{data.version}</code>
           <LicenseBadge license={data.license} />
@@ -123,7 +129,12 @@ const description =
             )}
           </p>
         )}
-        <PackageResources {name} repo={data.repo} home={data.home} />
+        <PackageResources
+          {name}
+          repo={data.repo}
+          home={data.home}
+          funding={data.funding}
+        />
       </header>
       <div class="overview">
         <PackageMarket
@@ -134,7 +145,14 @@ const description =
           api={downloadsApi}
           cdnFirst={Astro.url.searchParams.get("source") === "jsdelivr"}
         />
-        <Install client:load {name} bin={data.bin} />
+        <Install
+          client:load
+          {name}
+          bin={data.bin}
+          version={data.version}
+          hooks={data.hooks}
+          browser={offersRootImport(name, data.typeManifest)}
+        />
       </div>
       <section
         id="readme"
@@ -162,6 +180,7 @@ const description =
           count={data.catalog.releases.length}
           {unavailable}
           initialPre={includePre}
+          initialFrom={selected ? from : undefined}
         />
       )}
     </>

@@ -9,14 +9,28 @@ import {
   type Location,
 } from "../domain/packages";
 
+import {
+  browserImport,
+  browserProviders,
+  type BrowserProvider,
+  type installHooks,
+} from "../domain/install-details";
+
 export default function Install({
   name,
   bin,
+  version,
+  hooks,
+  browser,
 }: {
   name: string;
+  version: string;
+  hooks: ReturnType<typeof installHooks>;
+  browser: boolean;
   bin?: Manifest["bin"];
 }) {
   const [manager, setManager] = useState<Manager>("npm");
+  const [provider, setProvider] = useState<BrowserProvider>();
   const cli = executables(name, bin);
   const [binary, setBinary] = useState(cli.inferred || cli.names[0]);
   const [location, setLocation] = useState<Location>("dependency");
@@ -36,15 +50,17 @@ export default function Install({
     }
     setReady(true);
   }, []);
-  const command = ready
-    ? installCommand(
-        name,
-        manager,
-        manager === "deno" && location === "global" ? "dependency" : location,
-        remove,
-        workspace && manager !== "bun" && manager !== "deno",
-      )
-    : "npm install " + name;
+  const command = provider
+    ? browserImport(name, version, provider)
+    : ready
+      ? installCommand(
+          name,
+          manager,
+          manager === "deno" && location === "global" ? "dependency" : location,
+          remove,
+          workspace && manager !== "bun" && manager !== "deno",
+        )
+      : "npm install " + name;
   const runCommand =
     cli.inferred === binary
       ? "npx " + name
@@ -69,10 +85,15 @@ export default function Install({
       <h2>Install instructions</h2>
       <div className="controls">
         <label>
-          Package manager
+          {browser ? "Install method" : "Package manager"}
           <select
-            value={manager}
+            value={provider ?? manager}
             onChange={(e) => {
+              const cdn = browserProviders.find(
+                (item) => item === e.target.value,
+              );
+              setProvider(cdn);
+              if (cdn) return;
               const value = e.target.value as Manager;
               setManager(value);
               if (value === "deno" && location === "global")
@@ -85,52 +106,68 @@ export default function Install({
               }
             }}
           >
-            <option>npm</option>
-            <option>yarn</option>
-            <option>pnpm</option>
-            <option>bun</option>
-            <option>deno</option>
+            <optgroup label="Package managers">
+              <option>npm</option>
+              <option>yarn</option>
+              <option>pnpm</option>
+              <option>bun</option>
+              <option>deno</option>
+            </optgroup>
+            {browser && (
+              <optgroup label="Browser imports">
+                {browserProviders.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </optgroup>
+            )}
           </select>
         </label>
-        <label>
-          Location
-          <select
-            value={location}
-            onChange={(e) => {
-              const value = e.target.value as Location;
-              setLocation(value);
-              if (value === "global") setWorkspace(false);
-            }}
-          >
-            <option value="dependency">Dependency</option>
-            <option value="devDependency">Dev dependency</option>
-            {manager !== "deno" && <option value="global">Global</option>}
-          </select>
-        </label>
+        {!provider && (
+          <label>
+            Location
+            <select
+              value={location}
+              onChange={(e) => {
+                const value = e.target.value as Location;
+                setLocation(value);
+                if (value === "global") setWorkspace(false);
+              }}
+            >
+              <option value="dependency">Dependency</option>
+              <option value="devDependency">Dev dependency</option>
+              {manager !== "deno" && <option value="global">Global</option>}
+            </select>
+          </label>
+        )}
       </div>
-      <div className="checks">
-        <label>
-          <input
-            type="checkbox"
-            checked={remove}
-            onChange={(e) => setRemove(e.target.checked)}
-          />{" "}
-          Remove
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            disabled={
-              location === "global" || manager === "deno" || manager === "bun"
-            }
-            checked={workspace}
-            onChange={(e) => setWorkspace(e.target.checked)}
-          />{" "}
-          Workspace
-        </label>
-      </div>
+      {!provider && (
+        <div className="checks">
+          <label>
+            <input
+              type="checkbox"
+              checked={remove}
+              onChange={(e) => setRemove(e.target.checked)}
+            />{" "}
+            Remove
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              disabled={
+                location === "global" || manager === "deno" || manager === "bun"
+              }
+              checked={workspace}
+              onChange={(e) => setWorkspace(e.target.checked)}
+            />{" "}
+            Workspace
+          </label>
+        </div>
+      )}
       <div className="command">
-        <code>$ {command}</code>
+        <code>
+          {provider ? "" : "$ "}
+          {command}
+        </code>
         <button
           className="icon-action"
           type="button"
@@ -145,9 +182,32 @@ export default function Install({
           )}
         </button>
       </div>
+      {hooks.length > 0 && (
+        <section className="install-hooks">
+          <h3>Declared install scripts</h3>
+          <dl>
+            {hooks.map(({ name, command }) => (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd>
+                  <code>{command}</code>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
       {cli.names.length > 0 && (
         <div className="cli-command">
-          <p>Package supports npx</p>
+          <p>
+            {cli.inferred ? (
+              <>
+                Runs <code>{binary}</code> with npx
+              </>
+            ) : (
+              "Choose executable for npx"
+            )}
+          </p>
           {cli.names.length > 1 && (
             <label>
               Executable

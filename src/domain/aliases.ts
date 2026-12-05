@@ -31,9 +31,11 @@ export function npmAlias(url: URL) {
         ? "#readme"
         : "";
   const pre = url.searchParams.get("pre") === "1" ? "&pre=1" : "";
+  const from = selected && url.searchParams.get("depFrom");
   return (
     canonical +
     (selected ? "&depVersion=" + encodeURIComponent(selected) + pre : "") +
+    (from ? "&depFrom=" + encodeURIComponent(from) : "") +
     anchor
   );
 }

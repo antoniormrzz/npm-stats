@@ -87,6 +87,16 @@ const server = createServer(async (req, res) => {
             email: "publisher@example.org",
           },
           _npmUser: { name: "sy-records", email: "publisher@example.org" },
+          description: "Serve documentation from the command line.",
+          funding: [
+            "https://github.com/sponsors/example",
+            { url: "https://opencollective.com/example" },
+          ],
+          scripts: {
+            postinstall: "node finish.js",
+            test: "node tests.js",
+            preinstall: "node prepare.js",
+          },
           bin: { docsify: "./bin/docsify" },
         },
       },

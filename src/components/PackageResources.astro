@@ -1,11 +1,12 @@
 ---
-import { HomeIcon } from "@heroicons/react/20/solid";
+import { HeartIcon, HomeIcon } from "@heroicons/react/20/solid";
 interface Props {
   name: string;
+  funding: { href: string; label: string }[];
   repo?: string;
   home?: string;
 }
-const { name, repo, home } = Astro.props;
+const { name, repo, home, funding } = Astro.props;
 const links = [
   { label: "npm", mark: "npm", href: "https://www.npmjs.com/package/" + name },
   { label: "Homepage", Icon: HomeIcon, href: home },
@@ -39,5 +40,36 @@ const links = [
           )}
         </a>
       ),
+  )}
+  {funding.length === 1 && (
+    <a
+      href={funding[0].href}
+      aria-label="Fund this package"
+      title="Fund this package"
+    >
+      <HeartIcon />
+    </a>
+  )}
+  {funding.length > 1 && (
+    <div class="funding-menu">
+      <button
+        type="button"
+        popovertarget="funding-options"
+        title="Fund this package"
+        aria-label="Fund this package"
+      >
+        <HeartIcon />
+      </button>
+      <div
+        id="funding-options"
+        popover="auto"
+        aria-label="Funding destinations"
+      >
+        <strong>Fund this package</strong>
+        {funding.map(({ href, label }) => (
+          <a href={href}>{label}</a>
+        ))}
+      </div>
+    </div>
   )}
 </nav>

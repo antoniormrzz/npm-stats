@@ -10,14 +10,16 @@ export const GET: APIRoute = async ({ url }) => {
     version = url.searchParams.get("version");
   if (!validName(name, "package")) return new Response(null, { status: 400 });
   try {
-    if (version)
-      return Response.json(
-        await releaseSelection(
-          name,
-          version,
-          url.searchParams.get("pre") === "1",
-        ),
+    if (version) {
+      const from = url.searchParams.get("from") ?? undefined;
+      const graph = await releaseSelection(
+        name,
+        version,
+        url.searchParams.get("pre") === "1",
+        from,
       );
+      return Response.json(from === undefined ? graph : graph.diff);
+    }
     const { catalog } = await getPackageMetadata(name);
     return Response.json(catalog);
   } catch (e) {

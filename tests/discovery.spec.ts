@@ -76,7 +76,7 @@ test("shared type checks, accessible license and pinned release changes", async 
   );
   await expect(page.locator(".release-dates")).toContainText("2020-01-01");
   await expect(
-    page.getByText("Package supports npx", { exact: true }),
+    page.getByText("Choose executable for npx", { exact: true }),
   ).toBeVisible();
   await page.getByLabel("Executable").selectOption("two");
   await expect(page.locator(".install")).toContainText(
@@ -85,7 +85,7 @@ test("shared type checks, accessible license and pinned release changes", async 
   await page.locator("#dependencies").scrollIntoViewIfNeeded();
   const timeline = page.getByRole("slider", { name: "Release timeline" });
   await expect(timeline).toBeEnabled();
-  const change = page.getByRole("button", { name: "2 changes" });
+  const change = page.getByRole("button", { name: "Compare releases" });
   await change.click();
   await expect(page.getByRole("dialog")).toContainText("1.0.0 → 2.0.0");
   await page.keyboard.press("Escape");
@@ -133,7 +133,7 @@ test("shared type checks, accessible license and pinned release changes", async 
     "color",
     "rgb(139, 200, 196)",
   );
-  await expect(page.getByText("Package supports npx")).toHaveCount(0);
+  await expect(page.locator(".cli-command")).toHaveCount(0);
   await expect(page.locator("package-types a")).toHaveAttribute(
     "href",
     "/package/%40types%2Fcommunity-demo",
@@ -181,7 +181,7 @@ test("oversized release archives support older exact versions and reuse predeces
   await expect(slider).toHaveAttribute("max", "104");
   await expect(page.locator(".version-picker option")).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "1 change", exact: true }),
+    page.getByRole("button", { name: "Compare releases", exact: true }),
   ).toBeVisible();
   expect(catalogs).toHaveLength(1);
   expect(selected).toEqual([]);
@@ -197,7 +197,10 @@ test("oversized release archives support older exact versions and reuse predeces
   await page.keyboard.press("ArrowRight");
   await expect(slider).toHaveAttribute("aria-valuetext", "1.2.0");
   await expect.poll(() => selected.slice()).toEqual(["1.2.0"]);
-  const changes = page.getByRole("button", { name: "1 change", exact: true });
+  const changes = page.getByRole("button", {
+    name: "Compare releases",
+    exact: true,
+  });
   await changes.click();
   await expect(page.getByRole("dialog")).toContainText("1.1.0 → 1.2.0");
   await page.keyboard.press("Escape");
@@ -430,7 +433,9 @@ test("the docsify CLI byline is short plain text and its npx command is visible"
   await expect(
     byline.getByRole("link", { name: "@sy-records" }),
   ).toHaveAttribute("href", /user\/sy-records/);
-  await expect(page.locator(".cli-command code")).toHaveText("npx docsify-cli");
+  await expect(page.locator(".cli-command .command code")).toHaveText(
+    "npx docsify-cli",
+  );
   await expect(
     page.getByRole("button", { name: "Copy run command" }),
   ).toBeVisible();

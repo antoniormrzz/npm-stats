@@ -1,3 +1,4 @@
+import { fundingLinks, installHooks } from "./install-details.ts";
 import type { TypeManifest } from "./type-evidence.ts";
 import {
   dependencyBranches,
@@ -62,6 +63,10 @@ export function hasReadme(text: unknown): text is string {
 }
 export type Manifest = ManifestDependencies &
   TypeManifest & {
+    description?: string;
+    funding?: unknown;
+    scripts?: Record<string, unknown>;
+    gypfile?: boolean;
     license?: unknown;
     bin?: string | Record<string, string>;
     author?: { name?: string; email?: string } | string;
@@ -148,6 +153,11 @@ export function packageInfo(metadata: Metadata) {
     .sort();
   return {
     typeManifest: { types, typings, main, type, exports, typesVersions },
+    description: [manifest.description, metadata.description]
+      .find((v) => typeof v === "string" && v.trim())
+      ?.trim(),
+    funding: fundingLinks(manifest.funding),
+    hooks: installHooks(manifest.scripts, manifest.gypfile),
     license: manifest.license,
     firstPublished: validDate(metadata.time?.created) ?? dates[0],
     published: validDate(metadata.time?.[version]),
@@ -243,8 +253,12 @@ export function executables(name: string, bin: Manifest["bin"]) {
       path,
   );
   const inferred =
-    new Set(valid.map(([, path]) => path)).size === 1
-      ? valid[0]?.[0]
+    new Set(entries.map(([, path]) => path)).size === 1
+      ? entries[0]?.[0]
       : valid.find(([key]) => key === unscoped)?.[0];
-  return { names: valid.map(([key]) => key), inferred };
+  const names = valid.map(([key]) => key);
+  return {
+    names,
+    inferred: names.includes(inferred ?? "") ? inferred : undefined,
+  };
 }

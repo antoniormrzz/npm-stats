@@ -487,3 +487,71 @@
     padding: 0.35rem 0.55rem;
   }
 }
+
+.changes-dialog {
+  width: min(38rem, calc(100% - 2rem));
+  height: min(33rem, 85dvh);
+  max-height: 90dvh;
+}
+.changes-dialog .dep-dialog-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.release-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto auto;
+  gap: 0.5rem;
+  align-items: end;
+  margin-top: 0.6rem;
+}
+.release-pair input {
+  width: 100%;
+  min-width: 0;
+}
+.release-pair button,
+.changes-dialog .mini-action {
+  min-height: 44px;
+  min-width: 44px;
+}
+.release-pair .pair-submit {
+  width: auto;
+  padding: 0 0.75rem;
+  font-size: 0.9rem;
+}
+.pair-status {
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.diff-list {
+  overflow-y: auto;
+  min-height: 0;
+}
+.diff-list ul {
+  margin: 0;
+}
+@media (max-width: 40rem) {
+  .changes-dialog {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    max-width: 100%;
+    margin: 0;
+    border-radius: 0;
+  }
+  .release-pair {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .release-pair label {
+    grid-column: 1/-1;
+  }
+  .release-pair .pair-submit {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .release-pair button[type="button"] {
+    grid-column: 2;
+    grid-row: 3;
+  }
+}

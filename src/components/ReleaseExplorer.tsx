@@ -8,11 +8,10 @@ import {
 import {
   ArrowPathIcon,
   ArrowsRightLeftIcon,
-  ChevronRightIcon,
   LinkIcon,
-  XMarkIcon,
   TagIcon,
 } from "@heroicons/react/20/solid";
+import ReleaseComparison from "./ReleaseComparison";
 import Dependencies from "./Dependencies";
 import {
   releaseGraph,
@@ -29,6 +28,7 @@ export default function ReleaseExplorer({
   count,
   unavailable,
   initialPre,
+  initialFrom,
 }: {
   name: string;
   period: Period;
@@ -36,6 +36,7 @@ export default function ReleaseExplorer({
   count: number;
   unavailable: boolean;
   initialPre: boolean;
+  initialFrom?: string;
 }) {
   const [catalog, setCatalog] = useState<Catalog>(),
     [attempt, retry] = useState(0);
@@ -46,7 +47,10 @@ export default function ReleaseExplorer({
     [issue, setIssue] = useState(""),
     [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const diff = useRef<HTMLDialogElement>(null);
+  const [pair, setPair] = useState<{ from: string; to: string } | null>(
+    initialFrom ? { from: initialFrom, to: initial.version } : null,
+  );
+  const comparisonOpen = !!pair;
   const memo = useRef(new Map<string, ReleaseGraph>());
   const api = "/api/releases?" + new URLSearchParams({ name });
   useEffect(() => {
@@ -79,7 +83,7 @@ export default function ReleaseExplorer({
     [catalog],
   );
   useEffect(() => {
-    if (!catalog || index < 0) return;
+    if (!catalog || index < 0 || comparisonOpen) return;
     const selected = releases[index],
       previous = releases[index - 1],
       snapshots = catalog.snapshots;
@@ -148,6 +152,7 @@ export default function ReleaseExplorer({
     version,
     attempt,
     dragging,
+    comparisonOpen,
     initial,
     startingPre,
     unavailable,
@@ -156,6 +161,8 @@ export default function ReleaseExplorer({
   const date =
     selected?.date ?? (graph.version === version ? graph.date : undefined);
   const total = graph.diff?.total ?? 0;
+  const baseline =
+    releases[index - 1] ?? catalog?.releases.find((r) => r.version !== version);
   if (count <= 1 && !graph.branches.length)
     return (
       <section id="dependencies" aria-label="Dependencies">
@@ -273,83 +280,74 @@ export default function ReleaseExplorer({
                 </button>
               ) : busy || (selected && graph.version !== version) ? (
                 "Updating graph…"
-              ) : total ? (
+              ) : (
                 <button
                   className="diff-action"
                   aria-haspopup="dialog"
-                  onClick={() => diff.current?.showModal()}
+                  disabled={!baseline}
+                  onClick={() =>
+                    baseline && setPair({ from: baseline.version, to: version })
+                  }
                 >
-                  <ArrowsRightLeftIcon />
-                  {total} {total === 1 ? "change" : "changes"}
-                  <ChevronRightIcon />
+                  <ArrowsRightLeftIcon /> Compare releases
+                  {total > 0 && <span aria-hidden="true"> · {total}</span>}
                 </button>
-              ) : graph.previous ? (
-                graph.diff ? (
-                  "No changes"
-                ) : (
-                  "Changes unavailable"
-                )
-              ) : (
-                ""
               )}
             </span>
             <span>{releases.at(-1)?.version ?? "…"}</span>
           </div>
           <noscript>
-            <form>
+            <form action="#dependencies">
               <label>
-                Release version <input required name="depVersion" />
+                Compare from (optional){" "}
+                <input name="depFrom" defaultValue={initialFrom} />
+              </label>
+              <label>
+                Release version{" "}
+                <input
+                  required
+                  name="depVersion"
+                  defaultValue={initial.version}
+                />
               </label>
               <input type="hidden" name="period" value={period} />
               <button>View release</button>
             </form>
+            {initialFrom &&
+              (initial.diff ? (
+                <section>
+                  <h3>
+                    {initialFrom} → {initial.version}
+                  </h3>
+                  <p>
+                    {initial.diff.total
+                      ? initial.diff.total + " changes"
+                      : "Identical requirements"}
+                  </p>
+                  <ul>
+                    {initial.diff.entries.map((d) => (
+                      <li key={d.name}>
+                        {d.name} · {d.before ?? "Added"} →{" "}
+                        {d.after ?? "Removed"}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : (
+                <p>Release data unavailable</p>
+              ))}
           </noscript>
-          <dialog
-            ref={diff}
-            className="dep-dialog changes-dialog"
-            aria-labelledby="changes-title"
-            onClick={(e) => {
-              if (e.target === diff.current) diff.current.close();
-            }}
-          >
-            <div className="dep-dialog-body">
-              <div className="summary">
-                <div>
-                  <h3 id="changes-title">Dependency changes</h3>
-                  <small>
-                    {graph.previous} → {graph.version}
-                  </small>
-                </div>
-                <button
-                  className="mini-action"
-                  aria-label="Close changes"
-                  onClick={() => diff.current?.close()}
-                >
-                  <XMarkIcon />
-                </button>
-              </div>
-              {total > 200 && <p>First 200 of {total} changes</p>}
-              <ul>
-                {graph.diff?.entries.map((d) => (
-                  <li key={d.name}>
-                    <span className="change-kind">
-                      {d.before === undefined
-                        ? "Added"
-                        : d.after === undefined
-                          ? "Removed"
-                          : "Updated"}
-                    </span>
-                    <span>
-                      {d.name}
-                      <code>
-                        {[d.before, d.after].filter(Boolean).join(" → ")}
-                      </code>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </dialog>
+          {pair && (
+            <ReleaseComparison
+              catalogFailed={!catalog && !!issue}
+              catalog={catalog}
+              pair={pair}
+              setPair={setPair}
+              initial={graph}
+              api={api}
+              onClose={() => setPair(null)}
+            />
+          )}
         </footer>
       )}
     </Dependencies>

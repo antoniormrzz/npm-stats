@@ -3,21 +3,25 @@ import { buckets, trendBuckets, type Window } from "./statistics.ts";
 
 type Series = { range: Window; series: Download[] };
 export function compareDownloads(
-  a: Series,
-  b: Series,
+  series: Series[],
   period: Period,
   growth: boolean,
 ) {
   const range = {
-    start: a.range.start > b.range.start ? a.range.start : b.range.start,
-    end: a.range.end < b.range.end ? a.range.end : b.range.end,
+    start: series
+      .map((s) => s.range.start)
+      .sort()
+      .at(-1)!,
+    end: series.map((s) => s.range.end).sort()[0],
   };
-  const first = trendBuckets(buckets(a.series, period, range), period);
-  const second = trendBuckets(buckets(b.series, period, range), period);
-  const baseline = first.findIndex(
-    (r, i) => r.downloads !== null && second[i].downloads !== null,
+  const columns = series.map((s) =>
+    trendBuckets(buckets(s.series, period, range), period),
   );
-  const bases = [first[baseline]?.downloads, second[baseline]?.downloads];
+  const first = columns[0] ?? [];
+  const baseline = first.findIndex((_, i) =>
+    columns.every((c) => c[i].downloads !== null),
+  );
+  const bases = columns.map((c) => c[baseline]?.downloads);
   const zeroBaseline = growth && bases.some((v) => v === 0);
   function value(n: number | null, i: number) {
     if (!growth || n === null) return n;
@@ -31,7 +35,7 @@ export function compareDownloads(
       .map((r, i) => ({
         date: r.start,
         end: r.end,
-        values: [value(r.downloads, 0), value(second[i].downloads, 1)],
+        values: columns.map((c, j) => value(c[i].downloads, j)),
       }))
       .filter((_, i) => !growth || (baseline >= 0 && i >= baseline)),
   };

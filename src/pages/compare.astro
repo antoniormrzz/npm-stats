@@ -1,36 +1,56 @@
 ---
+import {
+  PencilSquareIcon,
+  PlusIcon,
+  XMarkIcon,
+  ArrowsRightLeftIcon,
+} from "@heroicons/react/20/solid";
 import Layout from "../layouts/Layout.astro";
 import { periodOf, periods, validName, detailUrl } from "../domain/packages";
 import { compareDownloads } from "../domain/comparison";
 import { getDownloads, Missing } from "../server/npm";
 const query = Astro.url.searchParams;
-const a = (query.get("a") || "").trim(),
-  b = (query.get("b") || "").trim(),
-  period = periodOf(query.get("period")),
+const keys = ["a", "b", "c", "d", "e"];
+const labels = ["First", "Second", "Third", "Fourth", "Fifth"];
+const names = keys.map((k) => query.get(k)?.trim() ?? "").filter(Boolean);
+const period = periodOf(query.get("period")),
   growth = query.get("mode") === "growth";
-let result: ReturnType<typeof compareDownloads> | undefined,
-  error = "";
+const colors = ["#93c2ed", "#dbb989", "#b2a5e4", "#81ceb9", "#ed9fba"];
+const strokes = ["", "7 3", "2 3", "8 3 2 3", "11 4"];
+let result: ReturnType<typeof compareDownloads> | undefined;
+const errors: string[] = [],
+  loaded: string[] = [];
 if (
-  (a && !validName(a, "package")) ||
-  (b && !validName(b, "package")) ||
-  (a && a === b)
+  names.some((n) => n.length > 214 || !validName(n, "package")) ||
+  new Set(names).size !== names.length
 ) {
-  error = "Choose two different valid package names.";
+  errors.push("Choose different, valid package names.");
   Astro.response.status = 400;
-} else if (a && b)
-  try {
-    const [left, right] = await Promise.all([
-      getDownloads(a, period),
-      getDownloads(b, period),
-    ]);
-    result = compareDownloads(left, right, period, growth);
-  } catch (e) {
-    error =
-      e instanceof Missing
-        ? "Download history was not found for one of these packages."
-        : "Download history is temporarily unavailable. Try again.";
-    Astro.response.status = e instanceof Missing ? 404 : 502;
-  }
+} else if (names.length >= 2) {
+  const histories = await Promise.allSettled(
+    names.map((n) => getDownloads(n, period)),
+  );
+  const series = histories.flatMap((h, i) => {
+    if (h.status === "fulfilled") {
+      loaded.push(names[i]);
+      return [h.value];
+    }
+    errors.push(
+      names[i] +
+        (h.reason instanceof Missing
+          ? " · History not found"
+          : " · History temporarily unavailable"),
+    );
+    return [];
+  });
+  if (series.length >= 2) result = compareDownloads(series, period, growth);
+  else
+    Astro.response.status = histories.some(
+      (h) => h.status === "rejected" && !(h.reason instanceof Missing),
+    )
+      ? 502
+      : 404;
+}
 const rows = result?.rows ?? [];
 const values = rows.flatMap((r) =>
   r.values.filter((v): v is number => v !== null),
@@ -40,7 +60,7 @@ const min = Math.min(0, ...values),
 const x = (i: number) =>
   55 + (rows.length === 1 ? 0.5 : i / Math.max(1, rows.length - 1)) * 530;
 const y = (v: number) => 148 - ((v - min) / (max - min || 1)) * 127;
-const paths = [0, 1].map((k) =>
+const paths = loaded.map((_, k) =>
   rows
     .map((r, i) =>
       r.values[k] === null
@@ -61,55 +81,38 @@ const label = (n: number) =>
 
 <Layout
   title={
-    a && b
-      ? a + " vs " + b + " · npm download comparison"
+    names.length >= 2
+      ? names.join(" vs ") + " · npm download comparison"
       : "Compare npm downloads"
   }
   canonical={Astro.url.pathname + Astro.url.search}
 >
   <h1>Compare packages</h1>
-  <form class="inline-form panel" action="/compare">
-    <label>
-      First package
-      <input name="a" value={a} required maxlength="214" />
-    </label>
-    <label>
-      Second package
-      <input name="b" value={b} required maxlength="214" />
-    </label>
-    <label>
-      Period
-      <select name="period">
-        {Object.entries(periods).map(([key, text]) => (
-          <option value={key} selected={key === period}>
-            {text}
-          </option>
-        ))}
-      </select>
-    </label>
-    <label>
-      Measure
-      <select name="mode">
-        <option value="downloads" selected={!growth}>
-          Downloads
-        </option>
-        <option value="growth" selected={growth}>
-          Growth
-        </option>
-      </select>
-    </label>
-    <button>Compare</button>
-  </form>
-  {error && <p>{error}</p>}
+  {errors.map((error) => (
+    <p role="status">{error}</p>
+  ))}
   {result && (
     <section class="panel comparison">
-      <h2>{growth ? "Growth" : "Downloads"}</h2>
+      <div class="summary compare-heading">
+        <h2>{growth ? "Growth" : "Downloads"}</h2>
+        <a
+          class="icon-action"
+          href="#compare-a"
+          title="Edit comparison"
+          aria-label="Edit comparison"
+        >
+          <PencilSquareIcon aria-hidden="true" />
+        </a>
+      </div>
       <div class="compare-key">
-        {[a, b].map((name, i) => (
+        {loaded.map((name, i) => (
           <a
-            class={i ? "second" : "first"}
+            style={{ color: colors[i] }}
             href={detailUrl("package", name, period)}
           >
+            <svg aria-hidden="true" viewBox="0 0 24 8">
+              <path d="M0 4 H24" stroke-dasharray={strokes[i]} />
+            </svg>
             {name}
           </a>
         ))}
@@ -123,9 +126,7 @@ const label = (n: number) =>
           <svg
             role="img"
             aria-label={
-              a +
-              " and " +
-              b +
+              loaded.join(" and ") +
               " " +
               (growth ? "growth" : "downloads") +
               " over time"
@@ -141,8 +142,8 @@ const label = (n: number) =>
               </g>
             ))}
             {paths.map((d, k) => (
-              <g class={k ? "second" : "first"}>
-                <path d={d} fill="none" />
+              <g style={{ color: colors[k] }}>
+                <path d={d} fill="none" stroke-dasharray={strokes[k]} />
                 {rows.map(
                   (r, i) =>
                     r.values[k] !== null && (
@@ -160,31 +161,39 @@ const label = (n: number) =>
           </svg>
           <details>
             <summary>Comparison values</summary>
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>{a}</th>
-                  <th>{b}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
+            <div
+              class="comparison-table"
+              tabindex="0"
+              role="region"
+              aria-label="Comparison values"
+            >
+              <table>
+                <thead>
                   <tr>
-                    <th>{r.date}</th>
-                    {r.values.map((n) => (
-                      <td>
-                        {n === null
-                          ? "Unavailable"
-                          : n.toLocaleString("en-US", {
-                              maximumFractionDigits: 1,
-                            }) + (growth ? "%" : "")}
-                      </td>
+                    <th>Date</th>
+                    {loaded.map((n) => (
+                      <th scope="col">{n}</th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr>
+                      <th>{r.date}</th>
+                      {r.values.map((n) => (
+                        <td>
+                          {n === null
+                            ? "Unavailable"
+                            : n.toLocaleString("en-US", {
+                                maximumFractionDigits: 1,
+                              }) + (growth ? "%" : "")}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </details>
         </>
       ) : (
@@ -195,4 +204,100 @@ const label = (n: number) =>
       )}
     </section>
   )}
+  <form class="panel comparison-form" action="/compare">
+    <div class="comparison-fields">
+      {keys.map((key, i) => (
+        <div
+          class="package-slot"
+          data-unused={i >= Math.max(2, names.length) || undefined}
+        >
+          <label>
+            {labels[i]} package
+            <input
+              id={"compare-" + key}
+              name={key}
+              value={names[i]}
+              required={i < 2}
+              maxlength="214"
+            />
+          </label>
+          {i >= 2 && (
+            <button
+              type="button"
+              class="remove-slot mini-action"
+              aria-label={"Remove " + labels[i].toLowerCase() + " package"}
+              hidden
+            >
+              <XMarkIcon />
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+    <div class="comparison-controls">
+      <button type="button" class="add-slot" hidden>
+        <PlusIcon />
+        Add package
+      </button>
+      <label>
+        Period
+        <select name="period">
+          {Object.entries(periods).map(([key, text]) => (
+            <option value={key} selected={key === period}>
+              {text}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Measure
+        <select name="mode">
+          <option value="downloads" selected={!growth}>
+            Downloads
+          </option>
+          <option value="growth" selected={growth}>
+            Growth
+          </option>
+        </select>
+      </label>
+      <button>
+        <ArrowsRightLeftIcon />
+        Compare
+      </button>
+    </div>
+  </form>
 </Layout>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>(".comparison-form")!;
+  const slots = [...form.querySelectorAll<HTMLElement>(".package-slot")];
+  const inputs = slots.map((slot) => slot.querySelector("input")!);
+  const add = form.querySelector<HTMLButtonElement>(".add-slot")!;
+  let count = Math.max(2, inputs.filter((i) => i.value).length);
+  function render() {
+    slots.forEach((slot, i) => {
+      slot.removeAttribute("data-unused");
+      slot.hidden = i >= count;
+      inputs[i].disabled = slot.hidden;
+    });
+    add.hidden = count === slots.length;
+  }
+  add.onclick = () => {
+    count++;
+    render();
+    inputs[count - 1].focus();
+  };
+  slots.forEach((slot, i) => {
+    const remove = slot.querySelector<HTMLButtonElement>("button");
+    if (!remove) return;
+    remove.hidden = false;
+    remove.onclick = () => {
+      for (let j = i; j < count; j++)
+        inputs[j].value = inputs[j + 1]?.value ?? "";
+      count--;
+      render();
+      inputs[Math.min(i, count - 1)].focus();
+    };
+  });
+  render();
+</script>

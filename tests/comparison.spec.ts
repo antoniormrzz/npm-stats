@@ -1,0 +1,251 @@
+import AxeBuilder from "@axe-core/playwright";
+import { test, expect } from "@playwright/test";
+
+test("Growth survives submission, replacing a package, reload and Back", async ({
+  page,
+}) => {
+  await page.goto("/compare?a=demo&b=gap&period=last-week");
+  const measure = page.getByLabel("Measure");
+  const submit = page.getByRole("button", { name: "Compare", exact: true });
+  await measure.selectOption("growth");
+  await submit.click();
+  await expect(measure).toHaveValue("growth");
+  await page.getByLabel("Second package").fill("replacement");
+  await submit.click();
+  await page.reload();
+  await expect(page).toHaveURL(/mode=growth/);
+  await expect(measure).toHaveValue("growth");
+  await page.goBack();
+  await expect(measure).toHaveValue("growth");
+});
+
+test("five packages, shared URL, partial outage and removing a middle slot", async ({
+  page,
+  request,
+}, info) => {
+  const prefix = "comparison-" + info.project.name;
+  await page.goto(
+    "/compare?a=" + prefix + "1&b=" + prefix + "2&mode=growth&period=last-week",
+  );
+  const add = page.getByRole("button", { name: "Add package" });
+  const compare = page.getByRole("button", { name: "Compare", exact: true });
+  for (const [i, label] of ["Third", "Fourth", "Fifth"].entries()) {
+    await add.click();
+    const field = page.getByLabel(label + " package", { exact: true });
+    await expect(field).toBeFocused();
+    await field.fill(i === 1 ? "absent" : prefix + (i + 3));
+  }
+  const log = async () =>
+    (await request.get("http://127.0.0.1:4391/requests")).json();
+  expect(
+    (await log())["/downloads/range/last-week/" + prefix + "3"],
+  ).toBeUndefined();
+  await expect(add).toBeHidden();
+  await compare.click();
+  await expect(page.getByRole("heading", { name: "Growth" })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("absent");
+  await expect(page.locator(".compare-key a")).toHaveCount(4);
+  await page.getByLabel("Fourth package", { exact: true }).fill(prefix + "4");
+  await compare.click();
+  const shared = page.url();
+  await page.goto(shared);
+  await expect(page.getByLabel("Measure")).toHaveValue("growth");
+  await expect(page.locator(".compare-key a")).toHaveCount(5);
+  await page.getByRole("button", { name: "Remove third package" }).click();
+  await compare.click();
+  await expect(page.getByLabel("Third package", { exact: true })).toHaveValue(
+    prefix + "4",
+  );
+  await expect(page).toHaveURL(/mode=growth/);
+  const requests = await log();
+  for (let i = 1; i <= 5; i++)
+    expect(requests["/downloads/range/last-week/" + prefix + i]).toBe(1);
+});
+
+test("compare nonadjacent and reversed releases with a shareable URL", async ({
+  page,
+}, info) => {
+  const name = "history-tool-pair-" + info.project.name;
+  const remote: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().includes("/api/releases?") && req.url().includes("version="))
+      remote.push(req.url());
+  });
+  await page.goto("/package/" + name);
+  const trigger = page.getByRole("button", { name: "Compare releases" });
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("From", { exact: true }).fill("1.1.0-beta.1");
+  await dialog.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(dialog).toContainText("preview (peer)");
+  await expect(page).toHaveURL(/depFrom=1.1.0-beta.1/);
+  await page.reload();
+  await expect(dialog).toContainText("1.1.0-beta.1 → 2.0.0");
+  await dialog.getByRole("button", { name: "Swap releases" }).click();
+  await expect(dialog).toContainText("2.0.0 → 1.1.0-beta.1");
+  await dialog.getByLabel("From", { exact: true }).fill("1.1.0-beta.1");
+  await dialog.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(dialog).toContainText("Identical requirements");
+  const audit = await new AxeBuilder({ page })
+    .include(".changes-dialog")
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
+  expect(audit.violations.map((v) => v.id)).toEqual([]);
+  await page.keyboard.press("Escape");
+  expect(remote).toEqual([]);
+});
+
+test("package description, funding, lifecycle and pinned browser imports", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/package/docsify-cli");
+  await expect(page.locator("h1 + p")).toHaveText(
+    "Serve documentation from the command line.",
+  );
+  await expect(page.locator("meta[name=description]")).toHaveAttribute(
+    "content",
+    "Serve documentation from the command line.",
+  );
+  const fund = page.getByRole("button", { name: "Fund this package" });
+  await fund.click();
+  await expect(
+    page.getByRole("link", { name: "opencollective.com/example" }),
+  ).toHaveAttribute("href", "https://opencollective.com/example");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".install-hooks dt")).toHaveText([
+    "preinstall",
+    "postinstall",
+  ]);
+  await expect(page.locator(".cli-command")).toContainText(
+    "Runs docsify with npx",
+  );
+  for (const [provider, host] of [
+    ["jsDelivr", "cdn.jsdelivr.net/npm/docsify-cli@1.0.0/+esm"],
+    ["esm.sh", "esm.sh/docsify-cli@1.0.0"],
+    ["UNPKG", "esm.unpkg.com/docsify-cli@1.0.0"],
+  ]) {
+    await page.getByLabel("Install method").selectOption(provider);
+    await expect(page.getByLabel("Location")).toHaveCount(0);
+    await page
+      .getByRole("button", { name: "Copy command", exact: true })
+      .click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      'import * as pkg from "https://' + host + '";',
+    );
+  }
+});
+
+test("large histories fetch only the selected manifests and reuse them across readers", async ({
+  request,
+}, info) => {
+  const name = "archive-fixture-diff-" + info.project.name;
+  const compare = (from: string, to: string) =>
+    request.get(
+      "/api/releases?" + new URLSearchParams({ name, from, version: to }),
+    );
+  for (const [from, to] of [
+    ["1.3.0", "1.52.0"],
+    ["1.52.0", "1.3.0"],
+  ]) {
+    const response = await compare(from, to);
+    expect(response.status()).toBe(200);
+    expect((await response.json()).total).toBe(1);
+  }
+  expect((await compare("99.0.0", "1.52.0")).status()).toBe(404);
+  const log = await (
+    await request.get("http://127.0.0.1:4391/requests")
+  ).json();
+  expect(
+    Object.keys(log)
+      .filter((k) => k.startsWith("/" + name + "/"))
+      .sort(),
+  ).toEqual(["/" + name + "/1.3.0", "/" + name + "/1.52.0"]);
+  expect(log["/" + name + "/1.3.0"]).toBe(1);
+  expect(log["/" + name + "/1.52.0"]).toBe(1);
+});
+
+test("comparison controls reflow and remain accessible on narrow screens", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/compare?a=demo&b=gap&c=third&d=fourth&e=fifth&mode=growth");
+  await page.getByText("Comparison values").click();
+  await expect(page.locator(".comparison-table")).toBeVisible();
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty("zoom", "200%"),
+  );
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  const audit = await new AxeBuilder({ page })
+    .include(".comparison-form")
+    .include(".comparison")
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
+  expect(audit.violations.map((v) => v.id)).toEqual([]);
+});
+
+test("a slow release diff cannot replace a newer choice", async ({
+  page,
+}, info) => {
+  const name = "archive-fixture-race-" + info.project.name;
+  let resume!: () => void;
+  const blocked = new Promise<void>((r) => {
+    resume = r;
+  });
+  await page.route("**/api/releases?**from=1.7.0**", async (route) => {
+    await blocked;
+    await route
+      .fulfill({
+        json: { total: 1, entries: [{ name: "stale result", after: "old" }] },
+      })
+      .catch(() => {});
+  });
+  await page.goto("/package/" + name + "#dependencies");
+  const trigger = page.getByRole("button", { name: "Compare releases" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog");
+  const choose = async (version: string) => {
+    await dialog.getByLabel("From", { exact: true }).fill(version);
+    await dialog.getByRole("button", { name: "Compare", exact: true }).click();
+  };
+  try {
+    const started = page.waitForRequest(
+      (r) => new URL(r.url()).searchParams.get("from") === "1.7.0",
+    );
+    await choose("1.7.0");
+    await started;
+    await choose("1.8.0");
+    await expect(dialog).toContainText("1.8.0 → 1.104.0 · 1 change");
+    resume();
+    await expect(dialog).toContainText("old-lib (runtime)");
+    await expect(dialog).not.toContainText("stale result");
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+  } finally {
+    resume();
+  }
+});
+
+test("release comparison remains readable in the initial HTML", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    await page.goto(
+      "http://127.0.0.1:4390/package/history-tool-static?depVersion=2.0.0&depFrom=1.1.0-beta.1#dependencies",
+    );
+    await expect(
+      page.getByRole("heading", { name: "1.1.0-beta.1 → 2.0.0" }),
+    ).toBeVisible();
+    await expect(
+      page.locator("noscript li").filter({ hasText: "preview (peer)" }),
+    ).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});

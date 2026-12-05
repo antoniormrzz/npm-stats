@@ -85,12 +85,15 @@ export function changes(
         range +
           (Object.hasOwn(m.optionalDependencies ?? {}, name)
             ? " · optional"
-            : ""),
+            : " · required"),
       );
     for (const [name, range] of Object.entries(m.peerDependencies ?? {}))
       result.set(
         name + " (peer)",
-        range + (m.peerDependenciesMeta?.[name]?.optional ? " · optional" : ""),
+        range +
+          (m.peerDependenciesMeta?.[name]?.optional
+            ? " · optional"
+            : " · required"),
       );
     return result;
   }
@@ -126,23 +129,27 @@ export function releaseGraph(
   previous?: Release,
   prior?: Snapshot,
 ): ReleaseGraph {
-  const delta = prior ? changes(prior, current) : undefined;
-  const brief = (text?: string) =>
-    text && text.length > 160 ? text.slice(0, 159) + "…" : text;
   return {
     version: selected.version,
     date: selected.date,
     previous: previous?.version,
     branches: dependencyBranches(current),
-    diff: delta
-      ? {
-          total: delta.length,
-          entries: delta.slice(0, 200).map((d) => ({
-            name: d.name,
-            before: brief(d.before),
-            after: brief(d.after),
-          })),
-        }
-      : undefined,
+    diff: prior ? releaseDiff(prior, current) : undefined,
+  };
+}
+
+export function releaseDiff(prior: Snapshot, current: Snapshot) {
+  const delta = changes(prior, current);
+  const brief = (text?: string) =>
+    text && text.length > 160 ? text.slice(0, 159) + "…" : text;
+  return {
+    total: delta.length,
+    entries: delta
+      .slice(0, 200)
+      .map((d) => ({
+        name: d.name,
+        before: brief(d.before),
+        after: brief(d.after),
+      })),
   };
 }

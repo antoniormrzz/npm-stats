@@ -44,7 +44,7 @@ test("compare shared calendar observations, preserving missing values and zero b
     );
   const a = { range, series: series([null, 5, 10]) },
     b = { range, series: series([1, 0, 1]) };
-  const growth = compareDownloads(a, b, "last-week", true);
+  const growth = compareDownloads([a, b], "last-week", true);
   assert.equal(growth.baseline, "2026-01-02");
   assert.equal(growth.zeroBaseline, true);
   assert.deepEqual(
@@ -54,11 +54,11 @@ test("compare shared calendar observations, preserving missing values and zero b
       [100, null],
     ],
   );
-  assert.deepEqual(compareDownloads(a, b, "last-week", false).rows[0].values, [
-    null,
-    1,
-  ]);
-  assert.deepEqual(compareDownloads(a, b, "last-year", false).rows, []);
+  assert.deepEqual(
+    compareDownloads([a, b], "last-week", false).rows[0].values,
+    [null, 1],
+  );
+  assert.deepEqual(compareDownloads([a, b], "last-year", false).rows, []);
 });
 test("type evidence resolves only published public imports and subpaths", () => {
   assert.equal(communityName("@scope/lib"), "@types/scope__lib");
@@ -205,6 +205,10 @@ test("Deno, Bun and CLI inference handle scopes, ambiguous binaries and aliases"
   assert.equal(
     executables("kit", { one: "./one", two: "./one" }).inferred,
     "one",
+  );
+  assert.equal(
+    executables("kit", { "--invalid": "one", usable: "two" }).inferred,
+    undefined,
   );
   assert.deepEqual(executables("kit", undefined).names, []);
 });

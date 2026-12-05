@@ -346,15 +346,20 @@ export async function releaseSelection(
   name: string,
   version: string,
   includePre: boolean,
+  from?: string,
 ) {
   const info = await getPackageMetadata(name),
     catalog = info.catalog;
-  const { selected, previous } = releasePair(
+  const { selected, previous: adjacent } = releasePair(
     catalog.releases,
     version,
     includePre,
   );
-  if (!selected) throw new Missing();
+  const previous =
+    from === undefined
+      ? adjacent
+      : catalog.releases.find((r) => r.version === from);
+  if (!selected || (from !== undefined && !previous)) throw new Missing();
   async function load(r: Release) {
     if (r.version === info.version) return info.current;
     if (catalog.snapshots) return catalog.snapshots[r.snapshot];
@@ -372,7 +377,11 @@ export async function releaseSelection(
   }
   const [current, prior] = await Promise.all([
     load(selected),
-    previous ? load(previous).catch(() => undefined) : undefined,
+    previous
+      ? from === undefined
+        ? load(previous).catch(() => undefined)
+        : load(previous)
+      : undefined,
   ]);
   return releaseGraph(selected, current, previous, prior);
 }

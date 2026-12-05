@@ -60,7 +60,7 @@ test("lookup, period navigation, chart, install controls and clipboard", async (
   await expect(page.locator(".stock-plot svg").first()).toBeVisible();
   await page.getByRole("link", { name: "Daily", exact: true }).click();
   await expect(page.locator(".stock-plot")).toBeVisible();
-  await page.getByLabel("Package manager").selectOption("yarn");
+  await page.getByLabel("Install method").selectOption("yarn");
   await page.getByLabel("Workspace").check();
   await expect(page.locator(".command code")).toContainText(
     "yarn workspace <workspace-name> add @demo/tool",
@@ -73,7 +73,7 @@ test("lookup, period navigation, chart, install controls and clipboard", async (
     "yarn global add @demo/tool",
   );
   await page.reload();
-  await expect(page.getByLabel("Package manager")).toHaveValue("yarn");
+  await expect(page.getByLabel("Install method")).toHaveValue("yarn");
 });
 test("maintainer batches, pagination and browser-loaded cards", async ({
   page,
