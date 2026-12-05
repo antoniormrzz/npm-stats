@@ -8,29 +8,66 @@ import {
 import type { Download } from "../domain/packages";
 
 const cooldown = new Map<string, number>();
-async function fetchJson(url: string, signal: AbortSignal): Promise<unknown> {
-  const host = new URL(url).host;
-  if ((cooldown.get(host) ?? 0) > Date.now())
-    throw Error("Provider rate limit");
+const retryBudgetMs = 45_000;
+const coolingDown = Symbol("provider cooldown");
+class TemporaryFailure extends Error {}
+
+async function fetchJson(
+  url: string,
+  host: string,
+  signal: AbortSignal,
+): Promise<unknown> {
   signal.throwIfAborted();
+  // A different request can start a cooldown while this one waits for a slot.
+  if ((cooldown.get(host) ?? 0) > Date.now()) return coolingDown;
   const controller = new AbortController();
   const abort = () => controller.abort();
   signal.addEventListener("abort", abort, { once: true });
-  const timer = setTimeout(abort, 15000);
+  const timer = setTimeout(abort, 15_000);
   try {
     const response = await fetch(url, { signal: controller.signal });
-    if (response.status === 429) {
-      cooldown.set(
-        host,
-        retryAfterTime(response.headers.get("Retry-After"), Date.now()),
-      );
+    if (!response.ok) {
+      const error = "Provider returned " + response.status;
+      const after = response.headers.get("Retry-After");
+      if (
+        response.status === 429 ||
+        (response.status === 503 && after !== null)
+      ) {
+        cooldown.set(
+          host,
+          Math.max(cooldown.get(host) ?? 0, retryAfterTime(after, Date.now())),
+        );
+      }
+      void response.body?.cancel().catch(() => {});
+      if ([408, 429, 500, 502, 503, 504].includes(response.status))
+        throw new TemporaryFailure(error);
+      throw Error(error);
     }
-    if (!response.ok) throw Error("Provider returned " + response.status);
     return await response.json();
+  } catch (error) {
+    signal.throwIfAborted();
+    if (controller.signal.aborted || error instanceof TypeError)
+      throw new TemporaryFailure("Download interrupted");
+    throw error;
   } finally {
     clearTimeout(timer);
     signal.removeEventListener("abort", abort);
   }
+}
+
+function pause(ms: number, signal: AbortSignal) {
+  signal.throwIfAborted();
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", abort);
+      resolve();
+    }, ms);
+    function abort() {
+      clearTimeout(timer);
+      reject(signal.reason);
+    }
+    signal.addEventListener("abort", abort, { once: true });
+  });
 }
 // Islands on the same page share public reads and at most two active transfers.
 const pending = new Map<
@@ -39,16 +76,49 @@ const pending = new Map<
 >();
 const waiting: (() => void)[] = [];
 let running = 0;
-async function scheduled(url: string, signal: AbortSignal) {
-  if (running === 2)
-    await new Promise<void>((resolve) => waiting.push(resolve));
-  else running++;
+async function scheduled(url: string, host: string, signal: AbortSignal) {
+  signal.throwIfAborted();
+  if (running === 2) {
+    await new Promise<void>((resolve, reject) => {
+      const next = () => {
+        signal.removeEventListener("abort", abort);
+        resolve();
+      };
+      function abort() {
+        waiting.splice(waiting.indexOf(next), 1);
+        reject(signal.reason);
+      }
+      waiting.push(next);
+      signal.addEventListener("abort", abort, { once: true });
+    });
+  } else running++;
   try {
-    return await fetchJson(url, signal);
+    return await fetchJson(url, host, signal);
   } finally {
     const next = waiting.shift();
     if (next) next();
     else running--;
+  }
+}
+
+async function readWithRetries(url: string, signal: AbortSignal) {
+  const host = new URL(url).host;
+  const deadline = Date.now() + retryBudgetMs;
+  let failures = 0;
+  let retryAt = 0;
+  while (true) {
+    const resume = Math.max(retryAt, cooldown.get(host) ?? 0);
+    if (resume >= deadline)
+      throw Error("Provider cooldown exceeds retry window");
+    const wait = resume - Date.now();
+    if (wait > 0) await pause(wait, signal);
+    try {
+      const result = await scheduled(url, host, signal);
+      if (result !== coolingDown) return result;
+    } catch (error) {
+      if (!(error instanceof TemporaryFailure) || ++failures >= 3) throw error;
+      retryAt = Date.now() + 500 * 2 ** (failures - 1) + Math.random() * 250;
+    }
   }
 }
 export async function readJson<T>(
@@ -59,7 +129,9 @@ export async function readJson<T>(
   let entry = pending.get(url);
   if (!entry || entry.controller.signal.aborted) {
     const controller = new AbortController();
-    const result = scheduled(url, controller.signal).finally(() => {
+    const timer = setTimeout(() => controller.abort(), retryBudgetMs);
+    const result = readWithRetries(url, controller.signal).finally(() => {
+      clearTimeout(timer);
       if (pending.get(url)?.controller === controller) pending.delete(url);
     });
     entry = { controller, result, users: 0 };
