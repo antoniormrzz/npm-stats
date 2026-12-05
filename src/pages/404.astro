@@ -1,0 +1,9 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Failure from "../components/Failure.astro";
+Astro.response.status = 404;
+---
+
+<Layout title="Page not found | npmstats">
+  <Failure kind="Page" status={404} />
+</Layout>

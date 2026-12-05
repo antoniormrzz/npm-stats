@@ -1,0 +1,100 @@
+---
+import "@fontsource-variable/inter";
+import "../styles/global.css";
+interface Props {
+  title?: string;
+  description?: string;
+  canonical?: string;
+}
+const {
+  title = "npm Download Statistics & Trends | Track npm Packages & Users",
+  description = "Explore npm download statistics, trends, and insights. Search for any npm package or user. Get installation and removal instructions for npm, Yarn, and pnpm, including dev dependencies and global packages.",
+  canonical = Astro.url.pathname,
+} = Astro.props;
+const nav = [
+  { label: "Search", href: "/" },
+  { label: "About", href: "/about" },
+  { label: "Sponsor", href: "/sponsor" },
+  { label: "Repo ↗", href: "https://github.com/antoniormrzz/npm-stats" },
+];
+const analytics = import.meta.env.PROD && process.env.GOOGLE_ANALYTICS_ID;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.ico" />
+    {(Astro.response.status ?? 200) < 400 ? (
+      <link rel="canonical" href={new URL(canonical, Astro.site)} />
+    ) : (
+      <meta name="robots" content="noindex" />
+    )}
+    {analytics && (
+      <script
+        is:inline
+        async
+        src={
+          "https://www.googletagmanager.com/gtag/js?id=" +
+          encodeURIComponent(analytics)
+        }
+      ></script>
+    )}
+    {analytics && <script define:vars={{ analytics }}>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        window.dataLayer.push(arguments);
+      }
+      gtag("js", new Date());
+      gtag("config", analytics);
+    </script>}
+  </head>
+  <body>
+    <a class="skip" href="#content">
+      Skip to content
+    </a>
+    <header class="top">
+      <div class="wrap bar">
+        <a class="brand" href="/" aria-label="npmstats home">
+          <img src="/logo.png" alt="" width="57" height="32" />
+          <span>npmstats</span>
+        </a>
+        <nav aria-label="Main" class="desktop">
+          {nav.map((item) => (
+            <a
+              href={item.href}
+              aria-current={
+                Astro.url.pathname === item.href ? "page" : undefined
+              }
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+        <details class="mobile">
+          <summary>Menu</summary>
+          <nav aria-label="Mobile">
+            {nav.map((item) => (
+              <a href={item.href}>{item.label}</a>
+            ))}
+          </nav>
+        </details>
+      </div>
+    </header>
+    <main class="wrap" id="content" tabindex="-1">
+      <slot />
+    </main>
+    <footer>
+      <div class="wrap bar">
+        <span>
+          Made by{" "}
+          <a href="/user/antoniormrzz?period=last-month">Antonio Ramirez</a>
+        </span>
+        <a href="/sponsor">Sponsor this project</a>
+      </div>
+    </footer>
+  </body>
+</html>

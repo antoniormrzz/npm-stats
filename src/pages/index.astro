@@ -1,0 +1,87 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { detailUrl, periods, periodOf, validName } from "../domain/packages";
+let error = "";
+if (Astro.request.method === "POST") {
+  const data = await Astro.request.formData();
+  const name = String(data.get("searchText") ?? "").trim();
+  const kind = data.get("searchType");
+  const period = String(data.get("searchPeriod"));
+  if (
+    (kind === "package" || kind === "user") &&
+    validName(name, kind) &&
+    Object.hasOwn(periods, period)
+  )
+    return Astro.redirect(detailUrl(kind, name, periodOf(period)), 303);
+  error = "Enter a valid npm package or maintainer name.";
+  Astro.response.status = 400;
+}
+---
+
+<Layout>
+  <section class="hero">
+    <div class="hero-art" aria-hidden="true">
+      {[
+        19, 27, 22, 31, 26, 39, 34, 46, 40, 52, 44, 60, 55, 67, 56, 72, 67, 82,
+        75, 96,
+      ].map((height) => (
+        <i style={"--h:" + height + "%"} />
+      ))}
+    </div>
+    <div class="hero-copy">
+      <h1>
+        Explore npm
+        <br />
+        <em>download statistics.</em>
+      </h1>
+      <p>
+        Look up a package or maintainer to see download history, release
+        details, and install commands.
+      </p>
+    </div>
+  </section>
+  <section class="panel search-panel" aria-labelledby="search-title">
+    <h2 id="search-title">Search the registry</h2>
+    <form method="post" action="/" class="search-form">
+      <label>
+        Search by
+        <select name="searchType">
+          <option value="user">Maintainer</option>
+          <option value="package">Package</option>
+        </select>
+      </label>
+      <label>
+        Name
+        <input
+          name="searchText"
+          type="search"
+          required
+          autocomplete="off"
+          placeholder="Package or maintainer name"
+        />
+      </label>
+      <label>
+        Period
+        <select name="searchPeriod">
+          {Object.entries(periods).map(([key, label]) => (
+            <option value={key} selected={key === "last-month"}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button>
+        Search <span aria-hidden="true">→</span>
+      </button>
+    </form>
+    {error && <p role="alert">{error}</p>}
+    <div class="examples">
+      <span>Try a package</span>
+      {["react", "typescript", "vite"].map((name) => (
+        <a href={detailUrl("package", name, "last-month")}>
+          {name} <span aria-hidden="true">↗</span>
+        </a>
+      ))}
+    </div>
+  </section>
+</Layout>

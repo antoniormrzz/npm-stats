@@ -1,0 +1,21 @@
+---
+import { detailUrl, periods, type Kind, type Period } from "../domain/packages";
+interface Props {
+  kind: Kind;
+  name: string;
+  period: Period;
+  page?: number;
+}
+const { kind, name, period, page } = Astro.props;
+---
+
+<nav class="periods" aria-label="Download period">
+  {Object.entries(periods).map(([key, label]) => (
+    <a
+      aria-current={period === key ? "page" : undefined}
+      href={detailUrl(kind, name, key as Period, page)}
+    >
+      {label}
+    </a>
+  ))}
+</nav>

@@ -1,0 +1,114 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import Failure from "../../components/Failure.astro";
+import Install from "../../components/Install";
+import Periods from "../../components/Periods.astro";
+import Chart from "../../components/Chart";
+import Readme from "../../components/Readme";
+import {
+  nameFromPath,
+  periodOf,
+  detailUrl,
+  downloadTotal,
+} from "../../domain/packages";
+import { getPackage, Missing } from "../../server/npm";
+const name = nameFromPath(Astro.url.pathname, "package");
+const period = periodOf(Astro.url.searchParams.get("period"));
+let data;
+try {
+  if (!name) throw new Missing();
+  data = await getPackage(name, period);
+} catch (error) {
+  Astro.response.status = error instanceof Missing ? 404 : 502;
+}
+const title = data
+  ? "npm Download Statistics for " +
+    name +
+    " | Install " +
+    name +
+    " as dev dependency or globally"
+  : "Package unavailable | npmstats";
+const description =
+  "Discover detailed npm download statistics and insights for Package " +
+  name +
+  ". Learn how to install and remove Package " +
+  name +
+  " using npm, Yarn, and pnpm.";
+---
+
+<Layout {title} {description} canonical={detailUrl("package", name, period)}>
+  {data ? (
+    <>
+      <header class="identity">
+        <span class="caption">npm package</span>
+        <h1>{name}</h1>
+        <div class="byline">
+          <code>v{data.version}</code>
+          {data.publisher && (
+            <span>
+              Published by{" "}
+              <a href={detailUrl("user", data.publisher, period)}>
+                @{data.publisher}
+              </a>
+            </span>
+          )}
+        </div>
+        <nav class="links" aria-label="Package resources">
+          <a href={"https://www.npmjs.com/package/" + name}>npm ↗</a>
+          {data.home && <a href={data.home}>Home ↗</a>}
+          {data.repo && <a href={data.repo}>Repo ↗</a>}
+          <a href={"https://snyk.io/advisor/npm-package/" + name}>Snyk ↗</a>
+          <a href={"https://socket.dev/npm/package/" + name}>Socket ↗</a>
+        </nav>
+      </header>
+      <div class="overview">
+        <section class="panel">
+          <h2>Downloads</h2>
+          <strong class="metric">
+            {downloadTotal(data.series).toLocaleString("en-US")}
+          </strong>
+          <Periods kind="package" {name} {period} />
+          {period !== "last-day" && (
+            <>
+              <Chart client:only="react" {name} series={data.series} />
+              <details class="data-table">
+                <summary>View daily counts</summary>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Downloads</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.series.map((p) => (
+                      <tr>
+                        <td>{p.day}</td>
+                        <td>{p.downloads.toLocaleString("en-US")}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </details>
+            </>
+          )}
+        </section>
+        <Install client:load {name} />
+      </div>
+      <section class="panel readme">
+        <h2>README</h2>
+        <div class="markdown-body">
+          {data.readme ? (
+            <Readme text={data.readme} repo={data.repo} />
+          ) : data.home ? (
+            <a href={data.home}>Visit homepage</a>
+          ) : (
+            <p>No readme available</p>
+          )}
+        </div>
+      </section>
+    </>
+  ) : (
+    <Failure kind="Package" status={Astro.response.status ?? 502} />
+  )}
+</Layout>

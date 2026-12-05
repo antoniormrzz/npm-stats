@@ -1,0 +1,26 @@
+---
+interface Props {
+  kind: "Package" | "User" | "Page";
+  status: number;
+}
+const { kind, status } = Astro.props;
+---
+
+<section class="panel message">
+  <span class="caption">{status}</span>
+  <h1>
+    {status === 502 ? "npm is temporarily unavailable" : kind + " Not Found!"}
+  </h1>
+  <p>
+    {status === 502
+      ? "The registry request failed. Try again in a moment."
+      : kind === "Page"
+        ? "This page could not be found."
+        : "The " +
+          kind.toLowerCase() +
+          " you are looking for could not be found on the npm registry."}
+  </p>
+  <a class="button" href="/">
+    Search
+  </a>
+</section>

@@ -34,3 +34,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Astro output
+/.astro/
+/dist/
+/test-results/
+/playwright-report/
+.env

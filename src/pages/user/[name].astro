@@ -1,0 +1,99 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import Failure from "../../components/Failure.astro";
+import Periods from "../../components/Periods.astro";
+import CardStats from "../../components/CardStats";
+import {
+  nameFromPath,
+  pageOf,
+  periodOf,
+  detailUrl,
+} from "../../domain/packages";
+import { downloadsApi, getUser, Missing } from "../../server/npm";
+const name = nameFromPath(Astro.url.pathname, "user");
+const period = periodOf(Astro.url.searchParams.get("period"));
+const page = pageOf(Astro.url.searchParams.get("page"));
+let data;
+try {
+  if (!name) throw new Missing();
+  data = await getUser(name, period, page);
+} catch (error) {
+  Astro.response.status = error instanceof Missing ? 404 : 502;
+}
+const title = data
+  ? "User " + name + "'s npm Packages & Download Stats | npm stats info"
+  : "User unavailable | npmstats";
+const description =
+  "View comprehensive npm download statistics and package information for User " +
+  name +
+  ". Analyze trends, track popular npm packages, and access detailed usage insights. Get installation and removal instructions for npm, Yarn, and pnpm.";
+---
+
+<Layout {title} {description} canonical={detailUrl("user", name, period, page)}>
+  {data ? (
+    <>
+      <header class="identity">
+        <img
+          class="avatar"
+          src={
+            "https://api.dicebear.com/8.x/thumbs/png?seed=" +
+            encodeURIComponent(name)
+          }
+          alt=""
+          width="72"
+          height="72"
+        />
+        <span class="caption">npm maintainer</span>
+        <h1>@{name}</h1>
+        <a href={"https://www.npmjs.com/~" + name}>npm profile ↗</a>
+      </header>
+      <section class="panel">
+        <div class="summary">
+          <div>
+            <h2>Downloads</h2>
+            <strong class="metric">{data.total.toLocaleString("en-US")}</strong>
+          </div>
+          <Periods kind="user" {name} {period} {page} />
+        </div>
+        <p class="muted">
+          For unscoped packages published more than a day ago.
+        </p>
+      </section>
+      <section class="listing">
+        <h2>
+          Packages <span class="count">{data.count}</span>
+        </h2>
+        <ul>
+          {data.packages.map((pkg) => (
+            <li class="panel">
+              <h3>
+                <a href={detailUrl("package", pkg, period)}>{pkg}</a>
+              </h3>
+              <CardStats
+                client:only="react"
+                api={downloadsApi}
+                name={pkg}
+                {period}
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
+      <nav class="pagination" aria-label="Pagination">
+        {page > 1 ? (
+          <a href={detailUrl("user", name, period, page - 1)}>← Previous</a>
+        ) : (
+          <span>← Previous</span>
+        )}{" "}
+        Page {page} of {data.pages}{" "}
+        {page < data.pages ? (
+          <a href={detailUrl("user", name, period, page + 1)}>Next →</a>
+        ) : (
+          <span>Next →</span>
+        )}
+      </nav>
+    </>
+  ) : (
+    <Failure kind="User" status={Astro.response.status ?? 502} />
+  )}
+</Layout>

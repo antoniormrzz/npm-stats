@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# npmstats
 
-## Getting Started
+Browse npm packages and maintainers, compare download periods, read package documentation, and copy install commands. Astro renders public pages on the server. React handles the interactive charts and install controls.
 
-First, run the development server:
+## Local development
 
-```bash
+Use Node.js 24 and npm. From the repository root, run:
+
+```sh
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open the local URL printed by Astro (normally http://localhost:4321). The development server uses the public npm registry and downloads API. No account, service credentials, or deployment configuration is required.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Production build and tests
 
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
+```sh
+npm run check
+npm test
+npm run build
+npm start
+```
 
-## Learn More
+The standalone Node server serves the production build on port 4321 by default. Set `HOST` and `PORT` to change the listen address. Set `GOOGLE_ANALYTICS_ID` at runtime to enable analytics for a production build.
 
-To learn more about Next.js, take a look at the following resources:
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+To use an installed Google Chrome, run `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`. The suite builds the app, starts a fixture registry on localhost:4391 and the production server on localhost:4390, and tests desktop and mobile layouts. It covers status codes, search with JavaScript disabled, cache reuse, clipboard commands, browser-loaded charts, pagination, keyboard navigation, and automated accessibility checks. Registry fixtures supply stable package data.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
+## Design and rendering
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+- Use the shared layout, color tokens, typography, spacing, forms, and panels across routes. Keep reading order, keyboard focus, labels, contrast, and narrow-screen layout part of feature acceptance.
+- Put indexable content and links in the initial HTML. Preserve existing package and maintainer URLs, including encoded scoped names, period links, and the published sitemap. Provide numeric text alongside charts.
+- Keep parsing, URL construction, aggregation, and command generation in the pure TypeScript domain module. The server handles npm requests and a bounded ten-minute cache. User-card download series load in the browser. The install widget owns local storage and clipboard access.
+- For local testing, set `NPMSTATS_REGISTRY` and `NPMSTATS_DOWNLOADS` to alternate API origins. The downloads origin is also used by the browser and must be publicly readable with CORS enabled. Use origins without a trailing slash.
