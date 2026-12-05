@@ -1,47 +1,69 @@
 import { useEffect, useState } from "react";
 import { readJson } from "../client/history";
-import type { Period } from "../domain/packages";
+import { periods, type Period } from "../domain/packages";
+import {
+  normalizeHistory,
+  rollingDownloads,
+  shiftDate,
+} from "../domain/statistics";
 
 export default function CardStats({
   api,
   name,
   period,
+  count,
+  end,
 }: {
   api: string;
   name: string;
   period: Period;
+  count?: number;
+  end?: string;
 }) {
-  const [count, setCount] = useState<number>();
-  const [failed, setFailed] = useState(false);
+  const [totals, setTotals] = useState<ReturnType<typeof rollingDownloads>>();
   useEffect(() => {
     const controller = new AbortController();
-    async function load() {
-      try {
-        const data = await readJson<{ downloads: number }>(
-          api + "/downloads/point/" + period + "/" + encodeURIComponent(name),
-          controller.signal,
-        );
-        if (!Number.isSafeInteger(data.downloads) || data.downloads < 0)
-          throw new Error("Invalid download count");
-        setCount(data.downloads);
-      } catch {
-        if (!controller.signal.aborted) setFailed(true);
-      }
-    }
-    void load();
+    // Match the date of the already-rendered total when it came from a cached snapshot.
+    const range = end ? shiftDate(end, -364) + ":" + end : "last-year";
+    const url =
+      api + "/downloads/range/" + range + "/" + encodeURIComponent(name);
+    void readJson(url, controller.signal)
+      .then((data) =>
+        setTotals(rollingDownloads(normalizeHistory(data, "last-year"))),
+      )
+      .catch(() => {
+        if (!controller.signal.aborted) setTotals({});
+      });
     return () => controller.abort();
-  }, [api, name, period]);
+  }, [api, name, end]);
+
   return (
-    <>
-      {count !== undefined && (
-        <p>
-          Total downloads: <strong>{count.toLocaleString("en-US")}</strong>
-        </p>
-      )}
-      {failed && <p>Download count unavailable.</p>}
-      {!failed && count === undefined && (
-        <p role="status">Loading downloads…</p>
-      )}
-    </>
+    <dl className="card-downloads" aria-label="Package downloads">
+      {(Object.keys(periods) as Period[]).map((window) => {
+        const value =
+          window === period ? (count ?? totals?.[window]) : totals?.[window];
+        return (
+          <div
+            key={window}
+            data-period={window}
+            data-selected={window === period || undefined}
+          >
+            <dt>{periods[window]}</dt>
+            <dd>
+              {value === undefined ? (
+                <>
+                  <span aria-hidden="true">—</span>
+                  <span className="sr-only">
+                    {totals ? "Unavailable" : "Pending"}
+                  </span>
+                </>
+              ) : (
+                value.toLocaleString("en-US")
+              )}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }

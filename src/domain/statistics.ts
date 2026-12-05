@@ -81,6 +81,32 @@ export function shiftDate(date: string, days: number) {
   return utc.toISOString().slice(0, 10);
 }
 
+// npm defines its named windows as trailing counts of reported UTC days.
+const rollingDays = {
+  "last-day": 1,
+  "last-week": 7,
+  "last-month": 30,
+  "last-year": 365,
+} satisfies Record<Period, number>;
+
+export function rollingDownloads({
+  series,
+  range,
+}: ReturnType<typeof normalizeHistory>) {
+  const result: Partial<Record<Period, number>> = {};
+  for (const period of Object.keys(rollingDays) as Period[]) {
+    const days = rollingDays[period];
+    const first = series.length - days;
+    // The normalized series has unique sorted dates, with no records past range.end.
+    if (series[first]?.day === shiftDate(range.end, 1 - days)) {
+      result[period] = series
+        .slice(first)
+        .reduce((total, row) => total + row.downloads, 0);
+    }
+  }
+  return result;
+}
+
 // Keep names inside both the documented bulk limit and a conservative URL budget.
 export function batches(names: string[]) {
   const result: string[][] = [];

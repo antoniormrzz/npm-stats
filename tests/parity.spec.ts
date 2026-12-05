@@ -80,12 +80,42 @@ test("maintainer batches, pagination and browser-loaded cards", async ({
   page,
   request,
 }) => {
+  await page.setViewportSize({
+    width: page.viewportSize()!.width,
+    height: 460,
+  });
+  let cardRequests = 0;
+  const end = "2026-01-03";
+  const start = "2025-01-04";
+  await page.route(
+    "**/downloads/range/" + start + ":" + end + "/item-0",
+    async (route) => {
+      cardRequests++;
+      const downloads = Array.from({ length: 365 }, (_, offset) => ({
+        day: new Date(Date.parse(start) + offset * 86_400_000)
+          .toISOString()
+          .slice(0, 10),
+        downloads:
+          2 +
+          (offset >= 358 ? 6 : 0) +
+          (offset >= 362 ? 1 : 0) +
+          (offset === 364 ? 1 : 0),
+      }));
+      await route.fulfill({ json: { start, end, downloads } });
+    },
+  );
   await page.goto("/user/many?period=last-week");
   await expect(page.locator(".metric")).toHaveText("15,060");
   await expect(page.locator(".listing li")).toHaveCount(10);
-  await expect(page.locator(".listing li").first()).toContainText(
-    "Total downloads: 60",
-  );
+  const card = page.locator(".listing li").first();
+  await expect(card.locator('[data-period="last-week"] dd')).toHaveText("60");
+  expect(cardRequests).toBe(0);
+  await card.scrollIntoViewIfNeeded();
+  await expect(card.locator('[data-period="last-day"] dd')).toHaveText("10");
+  await expect(card.locator('[data-period="last-week"] dd')).toHaveText("60");
+  await expect(card.locator('[data-period="last-month"] dd')).toHaveText("106");
+  await expect(card.locator('[data-period="last-year"] dd')).toHaveText("776");
+  expect(cardRequests).toBe(1);
   await page.getByRole("link", { name: "Next page" }).click();
   await expect(page).toHaveURL(/period=last-week&page=2/);
   await page.getByRole("link", { name: "Daily", exact: true }).click();

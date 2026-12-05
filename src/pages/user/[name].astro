@@ -151,7 +151,7 @@ const description =
         </form>
         <ul>
           {packages.map(({ name: pkg, date, version }) => (
-            <li class="panel">
+            <li class="panel maintainer-package-card">
               <h3>
                 <a href={detailUrl("package", pkg, period)}>{pkg}</a>
               </h3>
@@ -163,21 +163,14 @@ const description =
                   )}
                 </p>
               )}
-              {measured.has(pkg) ? (
-                <p>
-                  Total downloads:{" "}
-                  <strong>{measured.get(pkg)!.toLocaleString("en-US")}</strong>
-                </p>
-              ) : stats ? (
-                <CardStats
-                  client:visible
-                  api={downloadsApi}
-                  name={pkg}
-                  {period}
-                />
-              ) : (
-                <p>Download count unavailable.</p>
-              )}
+              <CardStats
+                client:visible
+                api={downloadsApi}
+                name={pkg}
+                {period}
+                count={measured.get(pkg)}
+                end={stats?.range?.end}
+              />
             </li>
           ))}
         </ul>
@@ -200,3 +193,35 @@ const description =
       (e.currentTarget as HTMLSelectElement).form?.requestSubmit(),
     );
 </script>
+
+<style is:global>
+  .maintainer-package-card {
+    container-type: inline-size;
+  }
+  .card-downloads {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem 0.75rem;
+    margin: 0.85rem 0 0;
+    font-variant-numeric: tabular-nums;
+  }
+  @container (min-width: 31rem) {
+    .card-downloads {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .card-downloads dt {
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+  .card-downloads dd {
+    margin: 0.15rem 0 0;
+    overflow-wrap: anywhere;
+    font-size: clamp(0.75rem, 5.4cqi, 0.9rem);
+    font-weight: 600;
+  }
+  .card-downloads [data-selected] dd {
+    color: var(--ink);
+    font-weight: 750;
+  }
+</style>
