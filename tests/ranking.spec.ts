@@ -10,8 +10,12 @@ test("sort the entire maintainer listing and retain the order across pages and p
   await expect(leaders.locator("tbody tr")).toHaveCount(5);
   await expect(leaders.locator("tbody tr").first()).toContainText("0.4%");
   await expect(page.locator(".listing li").nth(2)).toContainText("item-10");
-  await page.getByLabel("Page number").fill("2");
-  await page.getByRole("button", { name: "Go to page" }).click();
+  const pager = page.getByRole("navigation", { name: "Pagination" });
+  await expect(pager.getByRole("button")).toHaveCount(0);
+  const pageNumber = pager.getByLabel("Page number");
+  await expect(pageNumber).toHaveAttribute("enterkeyhint", "go");
+  await pageNumber.fill("2");
+  await pageNumber.press("Enter");
   await expect(page).toHaveURL(/sort=downloads.*page=2/);
   await expect(page.locator(".listing li").first()).toContainText("item-107");
   await page.getByRole("link", { name: "Yearly", exact: true }).click();

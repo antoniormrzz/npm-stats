@@ -1,9 +1,5 @@
 ---
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  ArrowRightIcon,
-} from "@heroicons/react/20/solid";
+import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
 interface Props {
   page: number;
   pages: number;
@@ -37,6 +33,7 @@ const target = new URL(url(1), Astro.url);
           aria-label="Page number"
           type="number"
           inputmode="numeric"
+          enterkeyhint="go"
           name="page"
           min="1"
           max={pages}
@@ -45,9 +42,6 @@ const target = new URL(url(1), Astro.url);
         />
       </label>
       <span>of {pages}</span>
-      <button class="icon-action" aria-label="Go to page" title="Go to page">
-        <ArrowRightIcon />
-      </button>
     </form>
     {page < pages && (
       <a
