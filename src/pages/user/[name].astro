@@ -35,7 +35,6 @@ const stats = data?.stats;
 const measured = new Map(stats?.ranked.map((r) => [r.name, r.downloads]));
 const top = stats?.ranked.slice(0, 50) ?? [];
 const sort = listingOrder(Astro.url.searchParams.get("sort"));
-const sorted = sort === "downloads";
 const sortQuery = sort === "recent" ? "" : "&sort=" + sort;
 const packages = pageItems(
   orderListings(data?.entries ?? [], sort, measured),
@@ -126,7 +125,7 @@ const description =
           </>
         )}
       </section>
-      {sorted && stats && <Ranking rows={top} total={stats.total} {period} />}
+      {stats && top.length > 0 && <Ranking rows={top} total={stats.total} {period} />}
       <section class="listing">
         <div class="packages-heading">
           <h2>

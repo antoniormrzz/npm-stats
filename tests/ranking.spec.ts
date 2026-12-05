@@ -3,7 +3,8 @@ test("sort the entire maintainer listing and retain the order across pages and p
   page,
 }, info) => {
   await page.goto("/user/many?period=last-week");
-  await page.getByLabel("Package order").selectOption("downloads");
+  const order = page.getByLabel("Package order");
+  await expect(order).toHaveValue("recent");
   const leaders = page.getByRole("region", {
     name: "Top packages by downloads",
   });
@@ -29,6 +30,7 @@ test("sort the entire maintainer listing and retain the order across pages and p
     ).toBeVisible();
   }
   await expect(leaders.locator("tbody tr").first()).toContainText("0.4%");
+  await order.selectOption("downloads");
   await expect(page.locator(".listing li").nth(2)).toContainText("item-10");
   const pager = page.getByRole("navigation", { name: "Pagination" });
   await expect(pager.getByRole("button")).toHaveCount(0);
@@ -40,8 +42,12 @@ test("sort the entire maintainer listing and retain the order across pages and p
   await expect(page.locator(".listing li").first()).toContainText("item-107");
   await page.getByRole("link", { name: "Yearly", exact: true }).click();
   await expect(page).toHaveURL(/period=last-year&page=2&sort=downloads/);
-  await page.getByLabel("Package order").selectOption("registry");
-  await expect(leaders).toHaveCount(0);
+  for (const mode of ["registry", "name"]) {
+    await order.selectOption(mode);
+    await expect(page).toHaveURL(new RegExp("sort=" + mode));
+    await expect(leaders.getByRole("table")).toBeVisible();
+    await expect(chart).toBeVisible();
+  }
   await page.goto("/");
   await expect(
     page.getByRole("link", { name: "Evan You’s most downloaded packages" }),
@@ -63,5 +69,5 @@ test("a single measured package fills the chart and unmeasured profiles have no 
     0,
   );
   await page.goto("/user/scoped?sort=downloads");
-  await expect(ranking.getByRole("img")).toHaveCount(0);
+  await expect(ranking).toHaveCount(0);
 });
