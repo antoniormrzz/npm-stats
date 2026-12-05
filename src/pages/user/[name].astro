@@ -1,4 +1,5 @@
 ---
+import Ranking from "../../components/Ranking.astro";
 import CsvLink from "../../components/CsvLink.astro";
 import Market from "../../components/Market";
 import { maintainerCsv } from "../../domain/statistics";
@@ -9,6 +10,7 @@ import CardStats from "../../components/CardStats";
 import {
   nameFromPath,
   pageOf,
+  pageItems,
   periodOf,
   detailUrl,
 } from "../../domain/packages";
@@ -26,6 +28,19 @@ try {
 const stats = data?.stats;
 const measured = new Map(stats?.ranked.map((r) => [r.name, r.downloads]));
 const top = stats?.ranked.slice(0, 50) ?? [];
+const sorted =
+  Astro.url.searchParams.get("sort") === "downloads" && Boolean(top.length);
+const sortQuery = sorted ? "&sort=downloads" : "";
+const packages =
+  sorted && stats && data
+    ? pageItems(
+        [
+          ...stats.ranked.map((r) => r.name),
+          ...data.names.filter((n) => !measured.has(n)),
+        ],
+        page,
+      )
+    : (data?.packages ?? []);
 const title = data
   ? "User " + name + "'s npm Packages & Download Stats | npm stats info"
   : "User unavailable | npmstats";
@@ -63,7 +78,7 @@ const description =
               {stats?.ranked.length ? stats.total.toLocaleString("en-US") : "—"}
             </strong>
           </div>
-          <Periods kind="user" {name} {period} {page} />
+          <Periods kind="user" {name} {period} {page} sorted={sorted} />
         </div>
         <p class="muted">
           {stats ? (
@@ -102,12 +117,29 @@ const description =
           </>
         )}
       </section>
+      {sorted && stats && <Ranking rows={top} total={stats.total} {period} />}
       <section class="listing">
         <h2>
           Packages <span class="count">{data.count}</span>
         </h2>
+        {top.length > 0 && (
+          <nav class="periods" aria-label="Package order">
+            <a
+              href={detailUrl("user", name, period)}
+              aria-current={!sorted ? "page" : undefined}
+            >
+              Registry order
+            </a>
+            <a
+              href={detailUrl("user", name, period) + "&sort=downloads"}
+              aria-current={sorted ? "page" : undefined}
+            >
+              Most downloaded
+            </a>
+          </nav>
+        )}
         <ul>
-          {data.packages.map((pkg) => (
+          {packages.map((pkg) => (
             <li class="panel">
               <h3>
                 <a href={detailUrl("package", pkg, period)}>{pkg}</a>
@@ -125,13 +157,17 @@ const description =
       </section>
       <nav class="pagination" aria-label="Pagination">
         {page > 1 ? (
-          <a href={detailUrl("user", name, period, page - 1)}>← Previous</a>
+          <a href={detailUrl("user", name, period, page - 1) + sortQuery}>
+            ← Previous
+          </a>
         ) : (
           <span>← Previous</span>
         )}{" "}
         Page {page} of {data.pages}{" "}
         {page < data.pages ? (
-          <a href={detailUrl("user", name, period, page + 1)}>Next →</a>
+          <a href={detailUrl("user", name, period, page + 1) + sortQuery}>
+            Next →
+          </a>
         ) : (
           <span>Next →</span>
         )}

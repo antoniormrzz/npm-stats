@@ -1,0 +1,67 @@
+---
+import { detailUrl, type Period } from "../domain/packages";
+import type { Ranked } from "../domain/statistics";
+interface Props {
+  rows: Ranked[];
+  total: number;
+  period: Period;
+}
+const { rows, total, period } = Astro.props;
+const format = new Intl.NumberFormat("en-US", {
+  style: "percent",
+  maximumFractionDigits: 2,
+});
+---
+
+<section aria-labelledby="leaders-title" class="panel leaders">
+  <h2 id="leaders-title">Top packages by downloads</h2>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Package</th>
+        <th scope="col">Downloads</th>
+        <th scope="col">Share of measured total</th>
+      </tr>
+    </thead>
+    <tbody>
+      {rows.slice(0, 5).map((row) => (
+        <tr>
+          <th scope="row">
+            <a href={detailUrl("package", row.name, period)}>{row.name}</a>
+          </th>
+          <td>{row.downloads.toLocaleString("en-US")}</td>
+          <td>{total ? format.format(row.downloads / total) : "—"}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</section>
+<style>
+  .leaders {
+    margin-top: 1.4rem;
+  }
+  .leaders table {
+    margin-top: 1rem;
+    font-size: 0.93rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .leaders thead th {
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+  .leaders :is(td, th):not(:first-child) {
+    text-align: right;
+  }
+  .leaders tbody th {
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 35rem) {
+    .leaders table {
+      font-size: 0.85rem;
+    }
+    .leaders th,
+    .leaders td {
+      padding: 0.4rem 0.2rem;
+    }
+  }
+</style>

@@ -82,6 +82,14 @@ if (Astro.request.method === "POST") {
           {name} <span aria-hidden="true">↗</span>
         </a>
       ))}
+      <a
+        href={
+          detailUrl("user", "sindresorhus", "last-month") + "&sort=downloads"
+        }
+      >
+        Sindre Sorhus’s most downloaded packages{" "}
+        <span aria-hidden="true">↗</span>
+      </a>
     </div>
   </section>
 </Layout>
