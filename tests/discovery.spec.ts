@@ -381,7 +381,8 @@ test("the profile header links the handle to npm and the rank to its guide", asy
         box,
       );
       return {
-        ordered: avatar.right <= shield.left && shield.right <= heading.left,
+        ordered: avatar.right <= heading.left && heading.right <= shield.left,
+        trailingGap: shield.left - heading.right,
         offset: Math.abs(
           avatar.top + avatar.height / 2 - (shield.top + shield.height / 2),
         ),
@@ -389,6 +390,7 @@ test("the profile header links the handle to npm and the rank to its guide", asy
       };
     });
     expect(bounds.ordered).toBe(true);
+    expect(bounds.trailingGap).toBeLessThan(18);
     expect(bounds.offset).toBeLessThanOrEqual(1);
     expect(bounds.heightDifference).toBeLessThanOrEqual(1);
   }

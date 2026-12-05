@@ -61,13 +61,6 @@ const description =
           width="72"
           height="72"
         />
-        <a
-          class="reach-badge"
-          href="/about#maintainer-tiers"
-          aria-label={tier.label + " — about maintainer tiers"}
-        >
-          <ReachShield tier={tier.id} />
-        </a>
         <h1>
           <a
             class="profile-handle"
@@ -78,6 +71,13 @@ const description =
             {name}
           </a>
         </h1>
+        <a
+          class="reach-badge"
+          href="/about#maintainer-tiers"
+          aria-label={tier.label + " — about maintainer tiers"}
+        >
+          <ReachShield tier={tier.id} />
+        </a>
       </header>
       <section class="panel">
         <div class="summary">

@@ -471,9 +471,10 @@ td {
 }
 .maintainer {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, max-content) auto;
+  justify-content: start;
   align-items: start;
-  column-gap: clamp(0.3rem, 0.9vw, 0.7rem);
+  column-gap: 0.2em;
   font-size: clamp(1.6rem, 4vw, 2.875rem);
   --identity-height: 1.2em;
 }
@@ -496,11 +497,15 @@ td {
 }
 .maintainer .reach-shield {
   display: block;
-  width: 0.78em;
-  height: 0.94em;
+  /* Match the painted shield to the type's cap height, accounting for SVG padding. */
+  width: auto;
+  height: 1.3cap;
+}
+.maintainer .reach-shield.legendary {
+  height: 1.07cap;
 }
 .profile-handle {
-  color: inherit;
+  color: var(--accent);
   text-decoration: none;
 }
 .profile-handle:hover,
@@ -512,7 +517,7 @@ td {
   font-weight: 550;
   letter-spacing: 0;
   margin-inline-end: 0.06em;
-  color: var(--muted);
+  vertical-align: 0.07em;
 }
 .summary {
   justify-content: space-between;
