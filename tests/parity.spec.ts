@@ -132,8 +132,30 @@ test("accessible pages and responsive navigation", async ({ page }, info) => {
   await expect(page.locator("main")).toBeFocused();
   if (info.project.name === "mobile")
     await page.getByText("Menu", { exact: true }).click();
+  const nav = page.getByRole("navigation", {
+    name: info.project.name === "mobile" ? "Mobile" : "Main",
+    exact: true,
+  });
+  await expect(nav.getByRole("link", { name: "Search" })).toBeVisible();
+  await expect(
+    nav.getByRole("link", { name: "GitHub repository" }),
+  ).toBeVisible();
+  const searchControlHeights = await page
+    .locator(".search-form :is(input, select, button)")
+    .evaluateAll((controls) =>
+      controls.map((control) => control.getBoundingClientRect().height),
+    );
+  expect(new Set(searchControlHeights).size).toBe(1);
   await page.getByRole("link", { name: "About", exact: true }).click();
   await expect(page.getByRole("heading", { name: "About" })).toBeVisible();
+  const about = page.locator(".article");
+  await expect(about).toContainText("The second version moved to Next.js.");
+  await expect(about).toContainText(
+    "This is the third version, rebuilt with Astro",
+  );
+  await expect(about).toContainText("The source code is available on GitHub");
+  await expect(about).toContainText("on the sponsor page");
+  await expect(about).toContainText("see my work on GitHub and Upwork.");
   for (const route of [
     "/",
     "/package/demo",

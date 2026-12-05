@@ -79,11 +79,17 @@ a:hover {
   display: inline-flex;
   align-items: center;
   gap: 0.65rem;
-  font-family: Georgia, serif;
-  font-style: italic;
-  font-weight: 700;
-  letter-spacing: -0.045em;
   font-size: 1.75rem;
+}
+.brand,
+h1 {
+  font-weight: 700;
+  letter-spacing: -0.055em;
+}
+.desktop {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
 }
 .top a,
 .top summary {
@@ -97,6 +103,14 @@ a:hover {
   padding: 0.6rem 0.9rem;
   min-height: 44px;
   border-radius: 0.4rem;
+}
+.top nav .nav-icon {
+  min-width: 44px;
+  justify-content: center;
+  padding-inline: 0;
+}
+.top .desktop a:not(.nav-icon) {
+  padding-inline: 0.65rem;
 }
 .top nav svg,
 .mobile summary svg {
@@ -121,15 +135,17 @@ a:hover {
 .mobile[open] .close-menu {
   display: block;
 }
-.top nav a:hover,
-.top nav a[aria-current="page"] {
-  background: #264842;
+.top .desktop a:hover {
+  color: var(--mint);
 }
 .mobile {
   display: none;
   position: relative;
 }
 .mobile nav {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.25rem;
   position: absolute;
   inset-block-start: calc(100% + 0.5rem);
   inset-inline-end: 0;
@@ -144,9 +160,11 @@ a:hover {
 .mobile nav a {
   display: flex;
 }
-.top .mobile nav a:hover,
-.top .mobile nav a[aria-current="page"] {
-  background: #e6f1e9;
+.mobile nav a:not(.nav-icon) {
+  grid-column: 1 / -1;
+}
+.top .mobile nav a:hover {
+  color: var(--accent);
 }
 footer {
   border-top: 1px solid var(--line);
@@ -165,7 +183,6 @@ h3 {
 }
 h1 {
   font-size: clamp(2.25rem, 5vw, 4.5rem);
-  letter-spacing: -0.055em;
 }
 h2 {
   font-size: clamp(1.25rem, 2.2vw, 1.65rem);
@@ -240,6 +257,10 @@ h3 {
 .search-form {
   margin-block: 1.4rem;
   grid-template-columns: 1fr 2.2fr 1fr auto;
+}
+.search-form :is(input, select, button) {
+  block-size: 3rem;
+  padding-block: 0;
 }
 label {
   display: grid;

@@ -1,41 +1,50 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import { ArrowUpRightIcon } from "@heroicons/react/24/outline";
-import { BanknotesIcon } from "@heroicons/react/24/outline";
+import { ArrowUpRightIcon, BanknotesIcon } from "@heroicons/react/24/outline";
 ---
 
-<Layout title="About | npmstats" description="The story behind npmstats, its source code, and ways to contact the maintainer.">
+<Layout
+  title="About | npmstats"
+  description="The story behind npmstats, its source code, and ways to contact the maintainer."
+>
   <div class="panel article">
     <h1>About</h1>
     <p>
-      This website is the second iteration of a project I started in 2020 to be
-      able to see all of my packages and their download statistics in one place.
-      The first version was a single page React Ionic app that used the npm API
-      to get the data. This one should be more convenient and faster. Years
-      later, it still seems to be the only user statistics provider for npm. I
-      would like to thank the npm developers (no, literally, the team behind
-      npm) for their help on twitter around the time I started the first
-      version.
+      I started npmstats in 2020 to see download statistics for all my npm
+      packages in one place. The first version was a single-page Ionic and React
+      app that fetched data from the npm API.
     </p>
     <p>
-      The source code is available on
+      The second version moved to Next.js. It had dedicated pages for packages
+      and maintainers, download charts, and copyable commands for npm, Yarn, and
+      pnpm. This is the third version, rebuilt with Astro and a redesigned
+      layout for desktop and mobile.
+    </p>
+    <p>
+      Thanks to the npm developers (literally, THE npm dev team) who helped me on Twitter when I started the
+      project.
+    </p>
+    <p>
+      The source code is available on{" "}
       <a href="https://github.com/antoniormrzz/npm-stats" target="_blank">
-        GitHub <ArrowUpRightIcon className="w-4 h-4 inline" />
+        GitHub <ArrowUpRightIcon aria-hidden="true" />
       </a>
+      .
     </p>
     <p>
       If you would like to sponsor this project, and have your ad on the
-      website, you can do so on
+      website, you can do so on{" "}
       <a href="/sponsor">
-        the sponsor page <BanknotesIcon className="w-4 h-4 inline" />
+        the sponsor page <BanknotesIcon aria-hidden="true" />
       </a>
+      .
     </p>
     <p>
-      I'm usually available for hire, you can see my work on
+      I'm usually available for hire. You can see my work on{" "}
       <a href="https://github.com/antoniormrzz/npm-stats" target="_blank">
-        GitHub <ArrowUpRightIcon className="w-4 h-4 inline" />
-      </a>
-      , and
+        GitHub <ArrowUpRightIcon aria-hidden="true" />
+      </a>{" "}
+      and{" "}
       <a
         href="https://www.upwork.com/freelancers/~01202edf6c9ad06f4a"
         target="_blank"
