@@ -22,25 +22,28 @@ test("trusted publisher, bounded dependency flow and persistent accessible list"
   ).toHaveAttribute("aria-pressed", "true");
   const runtime = widget.locator(".dep-node.runtime");
   await expect(runtime.getByRole("link")).toHaveCount(9);
+  await widget.getByRole("button", { name: "Fit graph" }).click();
   const overflow = runtime.getByRole("button", {
-    name: "206 more runtime dependencies",
+    name: "216 more runtime dependencies",
   });
   const dialog = page.getByRole("dialog");
   await overflow.click();
   await expect(dialog.getByRole("link")).toHaveCount(200);
   await expect(
-    dialog.getByText("6 additional dependencies beyond the display limit."),
+    dialog.getByText("16 additional dependencies beyond the display limit."),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(overflow).toBeFocused();
   const peers = widget.locator(".dep-node.peers");
-  await expect(peers.getByRole("link")).toHaveCount(3);
+  await expect(peers.getByRole("link")).toHaveCount(9);
   await expect(
     peers.getByRole("link", { name: /@demo\/tool/ }),
   ).toHaveAttribute("href", /%40demo%2Ftool/);
   await expect(peers.getByText(/optional/)).toBeVisible();
-  await peers.getByRole("button", { name: "1 more peer dependencies" }).click();
-  await expect(dialog.getByRole("link")).toBeVisible();
+  await peers
+    .getByRole("button", { name: "11 more peer dependencies" })
+    .click();
+  await expect(dialog.getByRole("link")).toHaveCount(11);
   const bounds = await dialog.boundingBox();
   expect(bounds!.x).toBeGreaterThanOrEqual(0);
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(
@@ -56,7 +59,7 @@ test("trusted publisher, bounded dependency flow and persistent accessible list"
   const plain = await browser.newPage({ baseURL, javaScriptEnabled: false });
   await plain.goto("/package/vite");
   await plain.locator(".peers summary").click();
-  await expect(plain.locator(".peers .overflow-links a")).toBeVisible();
+  await expect(plain.locator(".peers .overflow-links a")).toHaveCount(11);
   await expect(
     plain.getByRole("heading", { name: "README", exact: true }),
   ).toHaveCount(0);
@@ -76,7 +79,7 @@ test("exports follow the displayed range, and missing upstream counts leave the 
   expect(rows).toHaveLength(51);
   expect(rows[1]).toBe("1,item-0,2026-01-01,2026-01-03,60");
   await expect(page.locator(".stock-plot").first()).toBeVisible();
-  await page.getByText("View download counts").click();
+  await page.getByRole("button", { name: "View counts" }).click();
   await expect(page.locator(".stock-plot tbody tr").last()).toContainText(
     "1,500",
   );
@@ -105,11 +108,21 @@ test("stock inspection, responsive layout and on-demand CDN usage", async ({
   let cdn = 0;
   await page.route("https://data.jsdelivr.com/**", (route) => {
     expect(decodeURIComponent(route.request().url())).toContain(
-      "/npm/@demo/tool?period=month",
+      "/npm/@demo/tool?period=quarter",
     );
     cdn++;
     return route.fulfill({
-      json: { hits: { total: 42, dates: { "2026-01-03": 42 } } },
+      json: {
+        hits: {
+          total: 630,
+          dates: Object.fromEntries(
+            Array.from({ length: 90 }, (_, i) => [
+              new Date(Date.UTC(2025, 10, 1 + i)).toISOString().slice(0, 10),
+              i < 62 ? 5 : 10,
+            ]),
+          ),
+        },
+      },
     });
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -122,13 +135,23 @@ test("stock inspection, responsive layout and on-demand CDN usage", async ({
     /2026-01-01 · 10 downloads/,
   );
   expect(cdn).toBe(0);
-  await page.getByText("jsDelivr CDN hits").click();
-  await expect(page.getByText("42 CDN hits")).toBeVisible();
+  await page.getByRole("button", { name: "jsDelivr CDN hits" }).click();
+  await expect(page.locator(".metric")).toHaveText("290");
+  await expect(page.locator(".market-change strong")).toHaveText("↑ +100.0%");
+  await page.getByRole("button", { name: "View counts" }).click();
+  await expect(page.getByRole("dialog")).toContainText("CDN hits");
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("link", { name: "Download jsDelivr CSV" }),
+  ).toHaveAttribute("href", /cdn_hits/);
+  await page.getByRole("button", { name: "npm downloads" }).click();
+  await expect(page.locator(".metric")).toHaveText("60");
   expect(cdn).toBe(1);
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto("/package/vite");
   await page.locator(".dependency-view").scrollIntoViewIfNeeded();
-  await page.getByRole("button", { name: "1 more peer dependencies" }).click();
+  await page.getByRole("button", { name: "Fit graph" }).click();
+  await page.getByRole("button", { name: "11 more peer dependencies" }).click();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -142,7 +165,7 @@ test("stock inspection, responsive layout and on-demand CDN usage", async ({
   ).toEqual([]);
 });
 
-test("dependency canvas moves nodes and edges, pans, zooms, fits and resets", async ({
+test("full 21-node dependency canvas moves nodes and edges, pans, zooms, fits and resets", async ({
   page,
 }) => {
   // D3 detects available touch input when it mounts the canvas.
@@ -155,17 +178,56 @@ test("dependency canvas moves nodes and edges, pans, zooms, fits and resets", as
       enabled: true,
       maxTouchPoints: 2,
     });
-  await page.goto("/package/%40angular%2Fmaterial");
+  await page.goto("/package/%40antfu%2Feslint-config");
   const graph = page.locator(".dependency-view");
   await graph.scrollIntoViewIfNeeded();
   const pane = graph.locator(".react-flow__pane");
   const node = graph.locator('.react-flow__node[data-id="runtime-0"]');
-  const link = node.getByRole("link", { name: "tslib" });
+  const link = node.getByRole("link", { name: "@antfu/install-pkg" });
   const edge = graph.locator(
     '[data-id="edge-runtime-0"] .react-flow__edge-path',
   );
   const viewport = graph.locator(".react-flow__viewport");
   await expect(edge).toHaveAttribute("d", /^M/);
+  await expect(graph.locator(".react-flow__node")).toHaveCount(21);
+  await expect(graph.locator(".react-flow__edge-path")).toHaveCount(20);
+  const columns = graph.getByRole("checkbox", { name: "Four columns" });
+  if (test.info().project.name === "desktop") {
+    const columnCount = () =>
+      graph
+        .locator(".react-flow__node")
+        .evaluateAll(
+          (nodes) =>
+            new Set(
+              nodes.map(
+                (n) => new DOMMatrix(getComputedStyle(n).transform).m41,
+              ),
+            ).size,
+        );
+    await expect(columns).toBeChecked();
+    await expect.poll(columnCount).toBe(5);
+    await columns.uncheck();
+    await expect.poll(columnCount).toBe(3);
+    await columns.check();
+    await expect.poll(columnCount).toBe(5);
+  } else {
+    await expect(columns).toHaveCount(0);
+  }
+  const initialZoom = parseInt(
+    (await graph.getByLabel("Zoom level").textContent())!,
+  );
+  expect(initialZoom).toBeGreaterThan(65);
+  await graph.getByRole("button", { name: "Fit graph" }).click();
+  for (const [kind, count] of [
+    ["runtime", 27],
+    ["peer", 13],
+  ] as const) {
+    await graph
+      .getByRole("button", { name: count + " more " + kind + " dependencies" })
+      .click();
+    await expect(page.getByRole("dialog").getByRole("link")).toHaveCount(count);
+    await page.keyboard.press("Escape");
+  }
   const position = () =>
     node.evaluate((el) => (el as HTMLElement).style.transform);
   const start = await position();
@@ -181,7 +243,7 @@ test("dependency canvas moves nodes and edges, pans, zooms, fits and resets", as
   await drag(center.x + center.width / 2, center.y + center.height / 2, 24, 20);
   await expect.poll(position).not.toBe(start);
   await expect(edge).not.toHaveAttribute("d", originalPath!);
-  await expect(page).toHaveURL(/angular%2Fmaterial/i);
+  await expect(page).toHaveURL(/antfu%2Feslint-config/i);
   const beforePan = await viewport.getAttribute("style");
   const bounds = await pane.boundingBox();
   if (!bounds) throw Error("Missing canvas");
@@ -216,10 +278,23 @@ test("dependency canvas moves nodes and edges, pans, zooms, fits and resets", as
   if (cdp) {
     const pinchStart = parseInt((await zoom.textContent())!);
     await pane.scrollIntoViewIfNeeded();
-    const area = await pane.boundingBox();
-    if (!area) throw Error("Missing touch canvas");
-    const x = area.x + area.width / 2,
-      y = area.y + 40;
+    // Use actual hit targets: the fitted nodes and viewport gutters move at different widths.
+    const { x, y } = await pane.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      for (
+        let y = Math.max(4, rect.top + 8);
+        y < Math.min(innerHeight - 4, rect.bottom - 8);
+        y += 10
+      )
+        for (let x = rect.left + 56; x < rect.right - 56; x += 16)
+          if (
+            [-50, -20, 0, 20, 50].every(
+              (dx) => document.elementFromPoint(x + dx, y) === el,
+            )
+          )
+            return { x, y };
+      throw Error("No exposed touch surface");
+    });
     const fingers = (spread: number) => [
       { x: x - spread, y, id: 1 },
       { x: x + spread, y, id: 2 },
@@ -247,5 +322,5 @@ test("dependency canvas moves nodes and edges, pans, zooms, fits and resets", as
     await graph.getByRole("button", { name: "Fit graph" }).click();
   }
   await link.click();
-  await expect(page).toHaveURL(/\/package\/tslib/);
+  await expect(page).toHaveURL(/\/package\/%40antfu%2Finstall-pkg/i);
 });

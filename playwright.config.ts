@@ -25,6 +25,7 @@ export default defineConfig({
         HOST: "127.0.0.1",
         PORT: "4390",
         NPMSTATS_REGISTRY: api,
+        NPMSTATS_FILE_INDEX: api + "/file-index",
         NPMSTATS_PACKAGE_CDN: api + "/files",
         NPMSTATS_DOWNLOADS: api,
         NPMSTATS_TIMEOUT_MS: "1000",

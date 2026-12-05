@@ -16,6 +16,7 @@ type Props = {
   period: Period;
   api: string;
   initial?: Download[];
+  cdnSeries?: Download[];
 };
 export default function Market({
   name,
@@ -24,12 +25,14 @@ export default function Market({
   period,
   api,
   initial,
+  cdnSeries,
 }: Props) {
   const [more, setMore] = useState<Download[]>(),
     [failed, setFailed] = useState(false),
     [attempt, setAttempt] = useState(0);
   const comparisonStart = shiftDate(range.end, -55);
   useEffect(() => {
+    if (cdnSeries) return;
     const ctrl = new AbortController();
     const start = initial
       ? comparisonStart
@@ -43,10 +46,19 @@ export default function Market({
         });
     else setMore([]);
     return () => ctrl.abort();
-  }, [api, names, initial, range.start, range.end, comparisonStart, attempt]);
+  }, [
+    api,
+    names,
+    initial,
+    range.start,
+    range.end,
+    comparisonStart,
+    attempt,
+    cdnSeries,
+  ]);
   const all = useMemo(
-    () => [...(more ?? []), ...(initial ?? [])],
-    [initial, more],
+    () => cdnSeries ?? [...(more ?? []), ...(initial ?? [])],
+    [initial, more, cdnSeries],
   );
   const change = useMemo(() => change28(all, range.end), [all, range.end]);
   const rows = useMemo(() => buckets(all, period, range), [all, range, period]);
@@ -67,10 +79,14 @@ export default function Market({
     <div data-market="" className="market">
       <div className="market-head">
         <div>
-          <span className="market-symbol">npm / {name}</span>
+          <span className="market-symbol">
+            {cdnSeries ? "jsDelivr" : "npm"} / {name}
+          </span>
           <h3>
             {initial
-              ? "Download movement"
+              ? cdnSeries
+                ? "CDN hit movement"
+                : "Download movement"
               : "Top " + names.length + " packages combined"}
           </h3>
         </div>
@@ -86,35 +102,44 @@ export default function Market({
           <small title={comparisonStart + " through " + range.end}>
             28 days vs previous 28
           </small>
-          {more && !change && <small>Incomplete history</small>}
+          <small className="history-note">
+            {(more || cdnSeries) && !change ? "Incomplete history" : ""}
+          </small>
         </div>
       </div>
-      {failed && (
-        <p>
-          Comparison history unavailable.{" "}
-          <button
-            onClick={() => {
-              setFailed(false);
-              setAttempt(attempt + 1);
-            }}
-          >
-            Retry history
-          </button>
-        </p>
-      )}
-      {initial || more ? (
-        <StockPlot
-          rows={rows}
-          period={period}
-          name={name}
-          previous={previous}
-          showCounts={!initial}
-        />
-      ) : (
-        !failed && <p className="muted">Loading download history…</p>
-      )}
+      <div
+        className={!initial ? "market-stage" : undefined}
+        data-period={period}
+      >
+        {failed && (
+          <p>
+            Comparison history unavailable.{" "}
+            <button
+              onClick={() => {
+                setFailed(false);
+                setAttempt(attempt + 1);
+              }}
+            >
+              Retry history
+            </button>
+          </p>
+        )}
+        {initial || more ? (
+          <StockPlot
+            rows={rows}
+            period={period}
+            name={name}
+            previous={previous}
+            unit={cdnSeries ? "CDN hits" : "downloads"}
+            aggregate={!initial}
+          />
+        ) : (
+          !failed && <p className="muted">Loading download history…</p>
+        )}
+      </div>
       <small className="plot-note">
-        Bodies show changes in downloads. Wicks are decorative.
+        Bodies show changes in {cdnSeries ? "CDN hits" : "downloads"}. Wicks are
+        decorative.
       </small>
     </div>
   );

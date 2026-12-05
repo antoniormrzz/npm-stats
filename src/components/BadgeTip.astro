@@ -1,0 +1,54 @@
+---
+interface Props {
+  id: string;
+  label: string;
+  tone?: string;
+}
+const { id, label, tone = "" } = Astro.props;
+---
+
+<badge-tip>
+  <button
+    class={"meta-badge " + tone}
+    type="button"
+    aria-label={label}
+    aria-describedby={id}
+  >
+    <slot name="mark" />
+  </button>
+  <span class="badge-flyout">
+    <span class="badge-surface">
+      <span id={id} role="tooltip">
+        <slot />
+      </span>
+      <slot name="action" />
+    </span>
+  </span>
+</badge-tip>
+<script>
+  class BadgeTip extends HTMLElement {
+    trigger = this.querySelector("button");
+    reveal = () => delete this.dataset.dismissed;
+    dismiss = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !this.matches(":hover,:focus-within")) return;
+      if (this.contains(document.activeElement))
+        this.trigger?.focus({ preventScroll: true });
+      this.dataset.dismissed = "";
+    };
+    activate = () => {
+      this.trigger?.focus({ preventScroll: true });
+      this.reveal();
+    };
+    connectedCallback() {
+      this.addEventListener("pointerenter", this.reveal);
+      this.addEventListener("focusin", this.reveal);
+      this.trigger?.addEventListener("click", this.activate);
+      document.addEventListener("keydown", this.dismiss);
+    }
+    disconnectedCallback() {
+      document.removeEventListener("keydown", this.dismiss);
+    }
+  }
+  if (!customElements.get("badge-tip"))
+    customElements.define("badge-tip", BadgeTip);
+</script>

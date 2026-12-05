@@ -1,0 +1,45 @@
+---
+import { detailUrl, type Period } from "../domain/packages";
+import Avatar from "./Avatar.astro";
+interface Props {
+  names: string[];
+  period: Period;
+}
+const { names, period } = Astro.props;
+---
+
+<div class="avatar-stack" role="group" aria-label="Maintainers">
+  {names.slice(0, 5).map((n) => (
+    <a class="person" href={detailUrl("user", n, period)} aria-label={"@" + n}>
+      <Avatar name={n} />
+      <small aria-hidden="true">@{n}</small>
+    </a>
+  ))}
+  {names.length > 5 && (
+    <>
+      <button
+        class="more-people"
+        popovertarget="more-maintainers"
+        aria-label={`Show ${names.length - 5} more maintainers`}
+      >
+        +{names.length - 5}
+      </button>
+      <div id="more-maintainers" class="people-pop" popover="auto">
+        <header>
+          <strong>More maintainers</strong>
+          <button
+            class="icon-action"
+            popovertarget="more-maintainers"
+            popovertargetaction="hide"
+            aria-label="Close maintainers"
+          >
+            ×
+          </button>
+        </header>
+        {names.slice(5).map((n) => (
+          <a href={detailUrl("user", n, period)}>@{n}</a>
+        ))}
+      </div>
+    </>
+  )}
+</div>

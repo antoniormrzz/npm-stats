@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ShareIcon, ListBulletIcon } from "@heroicons/react/20/solid";
 import type Canvas from "./DependencyCanvas";
 import type { DependencyBranch } from "../domain/dependencies";
 import { detailUrl, type Period } from "../domain/packages";
 import "../styles/dependencies.css";
 
-type Props = { name: string; period: Period; branches: DependencyBranch[] };
+type Props = {
+  children?: React.ReactNode;
+  emptyLabel: string;
+  name: string;
+  period: Period;
+  branches: DependencyBranch[];
+};
 function OverflowLinks({
   branch,
   period,
@@ -37,7 +44,13 @@ function OverflowLinks({
     </div>
   );
 }
-export default function Dependencies({ name, period, branches }: Props) {
+export default function Dependencies({
+  name,
+  period,
+  branches,
+  children,
+  emptyLabel,
+}: Props) {
   const [view, setView] = useState<"graph" | "list">("list");
   const [ready, setReady] = useState(false);
   const [Graph, setGraph] = useState<typeof Canvas>();
@@ -92,6 +105,7 @@ export default function Dependencies({ name, period, branches }: Props) {
   }
   return (
     <section
+      id="dependencies"
       className="panel dependency-view"
       data-layout={graphVisible ? "graph" : "list"}
       aria-labelledby="dependencies-title"
@@ -108,69 +122,76 @@ export default function Dependencies({ name, period, branches }: Props) {
               aria-pressed={view === "graph"}
               onClick={() => choose("graph")}
             >
+              <ShareIcon aria-hidden="true" />
               Graph
             </button>
             <button
               aria-pressed={view === "list"}
               onClick={() => choose("list")}
             >
+              <ListBulletIcon aria-hidden="true" />
               List
             </button>
           </div>
         )}
       </div>
       {failed && <p>Canvas unavailable. Choose Graph to retry.</p>}
-      {graphVisible ? (
-        <Graph
-          name={name}
-          period={period}
-          branches={branches}
-          onOverflow={openOverflow}
-        />
-      ) : (
-        <div className="dependency-list">
-          {branches.map((branch) => (
-            <section
-              key={branch.type}
-              className={branch.type}
-              aria-label={branch.label}
-            >
-              <h3>
-                {branch.label} <small>{branch.total}</small>
-              </h3>
-              <ul>
-                {branch.nodes.slice(0, branch.shown).map((n) => (
-                  <li key={n.name}>
-                    <a href={detailUrl("package", n.target, period)}>
-                      {n.name}
-                    </a>{" "}
-                    <small>
-                      {n.range}
-                      {n.optional && " · optional"}
-                    </small>
-                  </li>
-                ))}
-              </ul>
-              {branch.total > branch.shown && (
-                <details
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") {
-                      e.currentTarget.open = false;
-                      e.currentTarget.querySelector("summary")?.focus();
-                    }
-                  }}
-                >
-                  <summary>
-                    {branch.total - branch.shown} more{" "}
-                    {branch.label.toLowerCase()}
-                  </summary>
-                  <OverflowLinks branch={branch} period={period} />
-                </details>
-              )}
-            </section>
-          ))}
-        </div>
-      )}
+      <div className="dependency-stage">
+        {graphVisible ? (
+          <Graph
+            emptyLabel={emptyLabel}
+            name={name}
+            period={period}
+            branches={branches}
+            onOverflow={openOverflow}
+          />
+        ) : (
+          <div className="dependency-list">
+            {!branches.length && <p>{emptyLabel}</p>}
+            {branches.map((branch) => (
+              <section
+                key={branch.type}
+                className={branch.type}
+                aria-label={branch.label}
+              >
+                <h3>
+                  {branch.label} <small>{branch.total}</small>
+                </h3>
+                <ul>
+                  {branch.nodes.slice(0, branch.shown).map((n) => (
+                    <li key={n.name}>
+                      <a href={detailUrl("package", n.target, period)}>
+                        {n.name}
+                      </a>{" "}
+                      <small>
+                        {n.range}
+                        {n.optional && " · optional"}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+                {branch.total > branch.shown && (
+                  <details
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        e.currentTarget.open = false;
+                        e.currentTarget.querySelector("summary")?.focus();
+                      }
+                    }}
+                  >
+                    <summary>
+                      {branch.total - branch.shown} more{" "}
+                      {branch.label.toLowerCase()}
+                    </summary>
+                    <OverflowLinks branch={branch} period={period} />
+                  </details>
+                )}
+              </section>
+            ))}
+          </div>
+        )}
+      </div>
+      {children}
       <dialog
         ref={dialog}
         className="dep-dialog"

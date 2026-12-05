@@ -1,0 +1,49 @@
+---
+import { declaresTypes, type TypeManifest } from "../domain/type-evidence";
+import BadgeTip from "./BadgeTip.astro";
+interface Props {
+  name: string;
+  version: string;
+  manifest: TypeManifest;
+}
+const { name, version, manifest } = Astro.props;
+---
+
+<package-types
+  data-url={"/api/types?" + new URLSearchParams({ name, version })}
+>
+  <BadgeTip id="types-evidence" label="TypeScript support" tone="ts-badge">
+    <span slot="mark">TS</span>
+    <strong>TypeScript support</strong>
+    <span data-evidence>
+      {declaresTypes(manifest) ? "Types declared" : "Types unverified"}
+    </span>
+    <a slot="action" data-community hidden></a>
+  </BadgeTip>
+</package-types>
+<script>
+  class PackageTypes extends HTMLElement {
+    async connectedCallback() {
+      try {
+        const response = await fetch(this.dataset.url!);
+        if (!response.ok) return;
+        const { label, community, version } = await response.json();
+        if (!this.isConnected) return;
+        this.dataset.verified = label === "Bundled types" ? "yes" : "no";
+        this.querySelector("[data-evidence]")!.textContent =
+          label === "Unknown" ? "Types unknown" : label;
+        if (community) {
+          const link =
+            this.querySelector<HTMLAnchorElement>("[data-community]")!;
+          link.href = "/package/" + encodeURIComponent(community);
+          link.textContent = community + "@" + version;
+          link.hidden = false;
+        }
+      } catch {
+        /* Keep manifest evidence when verification is unavailable. */
+      }
+    }
+  }
+  if (!customElements.get("package-types"))
+    customElements.define("package-types", PackageTypes);
+</script>

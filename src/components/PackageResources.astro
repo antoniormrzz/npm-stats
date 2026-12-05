@@ -1,0 +1,52 @@
+---
+import { HomeIcon } from "@heroicons/react/20/solid";
+interface Props {
+  name: string;
+  repo?: string;
+  home?: string;
+}
+const { name, repo, home } = Astro.props;
+const links = [
+  { label: "npm", mark: "npm", href: "https://www.npmjs.com/package/" + name },
+  { label: "Homepage", Icon: HomeIcon, href: home },
+  { label: "GitHub repository", mark: "github", href: repo },
+  {
+    label: "Snyk",
+    mark: "snyk",
+    href: "https://snyk.io/advisor/npm-package/" + name,
+  },
+  {
+    label: "Socket",
+    mark: "socket",
+    href: "https://socket.dev/npm/package/" + name,
+  },
+];
+---
+
+<nav class="resource-links" aria-label="Package resources">
+  {links.map(
+    ({ label, mark, href, Icon }) =>
+      href && (
+        <a href={href} aria-label={label} title={label}>
+          {mark === "socket" ? (
+            <img
+              class="socket-mark"
+              aria-hidden="true"
+              alt=""
+              width="22"
+              height="22"
+              src="/icons/socket.png"
+            />
+          ) : Icon ? (
+            <Icon aria-hidden="true" />
+          ) : (
+            <i
+              class={mark}
+              aria-hidden="true"
+              style={`--mark:url(/icons/${mark}.svg)`}
+            />
+          )}
+        </a>
+      ),
+  )}
+</nav>

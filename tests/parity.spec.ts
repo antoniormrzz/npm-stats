@@ -86,7 +86,7 @@ test("maintainer batches, pagination and browser-loaded cards", async ({
   await expect(page.locator(".listing li").first()).toContainText(
     "Total downloads: 60",
   );
-  await page.getByRole("link", { name: "Next →" }).click();
+  await page.getByRole("link", { name: "Next page" }).click();
   await expect(page).toHaveURL(/period=last-week&page=2/);
   await page.getByRole("link", { name: "Daily", exact: true }).click();
   await expect(page).toHaveURL(/period=last-day&page=2/);
@@ -109,6 +109,7 @@ test("server-rendered links and form work without JavaScript", async ({
 }) => {
   const page = await browser.newPage({ javaScriptEnabled: false, baseURL });
   await page.goto("/");
+  await page.getByLabel("Search by").selectOption("user");
   await page.getByLabel("Name", { exact: true }).fill("owner");
   await page.getByRole("button", { name: "Search" }).click();
   await page.getByRole("link", { name: "@demo/tool", exact: true }).click();
@@ -217,7 +218,7 @@ test("published README fallback, rich text and yearly summaries", async ({
     /https:\/\/example.org\/light-large.png 2x/,
   );
   await expect(readme.locator("form")).toHaveCount(0);
-  await page.getByText("View monthly counts").click();
+  await page.getByRole("button", { name: "View counts" }).click();
   await expect(page.locator(".data-table tbody tr")).toHaveCount(1);
   await expect(page.locator(".data-table tbody")).toContainText("Jan 2026");
   await expect(page.locator(".data-table tbody")).toContainText("60");
@@ -273,7 +274,7 @@ test("package exports agree with incomplete and duplicate daily counts", async (
     await page.goto("/package/" + pkg);
     await expect(page.locator(".metric")).toHaveText(total);
     const table = page.locator(".data-table");
-    await table.locator("summary").click();
+    await page.getByRole("button", { name: "View counts" }).click();
     await expect(table.locator("tbody tr").nth(1)).toContainText(
       middle || "Unavailable",
     );
@@ -335,4 +336,9 @@ test("the package and mobile menu fit at high zoom", async ({ page }) => {
   ).toBeLessThanOrEqual(320);
   await page.keyboard.press("Escape");
   await expect(page.getByText("Menu", { exact: true })).toBeFocused();
+  await page.locator(".license").focus();
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
 });

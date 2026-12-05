@@ -14,7 +14,10 @@ import {
   shiftDate,
   trendBuckets,
 } from "../src/domain/statistics.ts";
-import { dependencyBranches } from "../src/domain/dependencies.ts";
+import {
+  dependencyBranches,
+  dependencyLayout,
+} from "../src/domain/dependencies.ts";
 
 test("CSV uses selected-period ranking, partial months and explicit unknowns", () => {
   const ranked = rankDownloads([
@@ -91,7 +94,7 @@ test("bounded branches handle optional dependencies, duplicate names and npm ali
     { name: "foo", target: "foo", range: "2", optional: true },
   ]);
   assert.equal(branches[1].total, 1000);
-  assert.equal(branches[1].nodes.length, 203);
+  assert.equal(branches[1].nodes.length, 218);
   assert.equal(branches[1].nodes[0].target, "@demo/tool");
   assert.equal(branches[1].nodes[0].optional, true);
   assert.deepEqual(dependencyBranches({}), []);
@@ -102,6 +105,59 @@ test("bounded branches handle optional dependencies, duplicate names and npm ali
       (g) => g.join(",").length <= 6000,
     ),
   );
+});
+
+test("branches share 20 slots and count overflow only when names are hidden", () => {
+  const names = (count: number) =>
+    Object.fromEntries(
+      Array.from({ length: count }, (_, i) => ["pkg-" + i, "^1"]),
+    );
+  for (const [runtime, peers, shownRuntime, shownPeers] of [
+    [0, 0, 0, 0],
+    [10, 10, 10, 10],
+    [13, 7, 13, 7],
+    [8, 12, 8, 12],
+    [14, 7, 12, 7],
+    [8, 13, 8, 11],
+    [10, 11, 10, 9],
+    [21, 0, 19, 0],
+    [0, 20, 0, 20],
+    [1000, 1000, 9, 9],
+  ]) {
+    const branches = dependencyBranches({
+      dependencies: names(runtime),
+      peerDependencies: names(peers),
+    });
+    assert.equal(
+      branches.find((b) => b.type === "runtime")?.shown ?? 0,
+      shownRuntime,
+    );
+    assert.equal(
+      branches.find((b) => b.type === "peers")?.shown ?? 0,
+      shownPeers,
+    );
+    for (const mode of ["two", "four", "mobile"] as const) {
+      const leaves = dependencyLayout(branches, mode);
+      assert.equal(leaves.length, Math.min(20, runtime + peers));
+      for (const left of [true, false])
+        assert.ok(leaves.filter((n) => n.left === left).length <= 10);
+      for (const b of branches) {
+        assert.equal(
+          leaves.filter((n) => n.branch === b && n.dep === null).length,
+          Number(b.total > b.shown),
+        );
+        assert.equal(b.nodes.length, Math.min(b.total, b.shown + 200));
+      }
+      const positions = [{ x: 0, y: 0 }, ...leaves.map((n) => n.position)];
+      const width = mode === "mobile" ? 174 : 208;
+      for (const [i, a] of positions.entries())
+        for (const b of positions.slice(i + 1))
+          assert.ok(
+            Math.abs(a.x - b.x) >= width || Math.abs(a.y - b.y) >= 66,
+            "overlapping nodes in " + mode,
+          );
+    }
+  }
 });
 
 test("yearly charts use whole UTC months, including leap February, and retain gaps", () => {

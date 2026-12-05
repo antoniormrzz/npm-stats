@@ -55,17 +55,12 @@ test("top 50 exports survive one failed group and use a fixed comparison cohort"
       "aria-valuetext",
       /2026-12-31.*downloads/,
     );
-    // The ranking panel is optional and can be reverted independently of CSV.
-    const hasRankings = await page
-      .getByRole("link", { name: "Most downloaded" })
-      .count();
-    if (hasRankings)
-      await expect(page.locator(".leaders tbody tr").first()).toContainText(
-        Intl.NumberFormat("en-US", {
-          style: "percent",
-          maximumFractionDigits: 2,
-        }).format(top[0].total / all),
-      );
+    await expect(page.locator(".leaders tbody tr").first()).toContainText(
+      Intl.NumberFormat("en-US", {
+        style: "percent",
+        maximumFractionDigits: 2,
+      }).format(top[0].total / all),
+    );
     const prefix = "/downloads/point/" + period + "/" + owner + "-";
     const groupReads = async () =>
       Object.entries(await logs())
@@ -73,9 +68,9 @@ test("top 50 exports survive one failed group and use a fixed comparison cohort"
         .map(([, count]) => count);
     expect(await groupReads()).toEqual([1, 2]);
     await Promise.all([page.waitForEvent("download"), link.click()]);
-    await page.getByRole("link", { name: "Next →" }).click();
-    if (hasRankings)
-      await page.getByRole("link", { name: "Registry order" }).click();
+    await page.getByRole("link", { name: "Next page" }).click();
+    await page.getByLabel("Package order").selectOption("registry");
+    await expect(page).toHaveURL(/sort=registry/);
     expect(await groupReads()).toEqual([1, 2]);
   }
   const interruptedOwner = "cohort-failed-" + info.project.name;

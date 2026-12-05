@@ -486,6 +486,136 @@
       "peerDependencies": {
         "@babel/core": "^8.0.0"
       }
+    },
+    "@antfu/eslint-config": {
+      "version": "10.0.0",
+      "dependencies": {
+        "cac": "^7.1.0",
+        "ansis": "^4.4.0",
+        "globals": "^17.13.0",
+        "local-pkg": "^1.2.1",
+        "@clack/prompts": "^1.8.1",
+        "eslint-plugin-n": "^18.5.0",
+        "parse-gitignore": "^2.0.0",
+        "@eslint/markdown": "^8.0.3",
+        "eslint-plugin-vue": "^10.11.1",
+        "eslint-plugin-yml": "^3.9.0",
+        "vue-eslint-parser": "^10.4.1",
+        "@antfu/install-pkg": "^2.1.0",
+        "eslint-plugin-pnpm": "^1.9.1",
+        "eslint-plugin-toml": "^1.5.0",
+        "toml-eslint-parser": "^1.0.3",
+        "yaml-eslint-parser": "^2.1.0",
+        "@e18e/eslint-plugin": "^0.8.1",
+        "eslint-plugin-antfu": "^3.3.1",
+        "eslint-plugin-jsdoc": "^65.4.1",
+        "eslint-plugin-jsonc": "^3.4.2",
+        "eslint-plugin-regexp": "^3.3.1",
+        "@vitest/eslint-plugin": "^1.6.28",
+        "eslint-plugin-command": "^4.0.0",
+        "eslint-plugin-unicorn": "^78.0.0",
+        "eslint-merge-processors": "^2.0.0",
+        "@stylistic/eslint-plugin": "^5.10.0",
+        "eslint-flat-config-utils": "^3.2.0",
+        "@typescript-eslint/parser": "^8.72.0",
+        "eslint-plugin-import-lite": "^0.6.0",
+        "eslint-plugin-no-only-tests": "^3.4.0",
+        "eslint-plugin-perfectionist": "^5.13.0",
+        "eslint-processor-vue-blocks": "^2.0.0",
+        "eslint-config-flat-gitignore": "^2.4.0",
+        "eslint-plugin-unused-imports": "^4.4.1",
+        "@typescript-eslint/eslint-plugin": "^8.72.0",
+        "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1"
+      },
+      "peerDependencies": {
+        "eslint": "^9.10.0 || ^10.0.0",
+        "eslint-plugin-slop": ">=0.1.1",
+        "astro-eslint-parser": ">=1.0.2",
+        "eslint-plugin-astro": ">=1.2.0",
+        "eslint-plugin-solid": "^0.17.0",
+        "@prettier/plugin-xml": "^3.4.1",
+        "eslint-plugin-format": ">=0.1.0",
+        "eslint-plugin-svelte": ">=2.35.1",
+        "svelte-eslint-parser": ">=0.37.0",
+        "@unocss/eslint-plugin": ">=0.50.0",
+        "eslint-plugin-sonarjs": ">=4.0.0",
+        "prettier-plugin-astro": "^0.14.0",
+        "eslint-plugin-jsx-a11y": ">=6.10.2",
+        "prettier-plugin-slidev": "^1.0.5",
+        "@next/eslint-plugin-next": ">=15.0.0",
+        "@eslint-react/eslint-plugin": "^5.6.0",
+        "eslint-plugin-react-refresh": "^0.5.0",
+        "@angular-eslint/eslint-plugin": "^21.1.0",
+        "@angular-eslint/template-parser": "^21.1.0",
+        "eslint-plugin-vuejs-accessibility": "^2.4.1",
+        "eslint-plugin-erasable-syntax-only": "^0.7.1",
+        "@angular-eslint/eslint-plugin-template": "^21.1.0"
+      },
+      "peerDependenciesMeta": {
+        "eslint-plugin-slop": {
+          "optional": true
+        },
+        "astro-eslint-parser": {
+          "optional": true
+        },
+        "eslint-plugin-astro": {
+          "optional": true
+        },
+        "eslint-plugin-solid": {
+          "optional": true
+        },
+        "@prettier/plugin-xml": {
+          "optional": true
+        },
+        "eslint-plugin-format": {
+          "optional": true
+        },
+        "eslint-plugin-svelte": {
+          "optional": true
+        },
+        "svelte-eslint-parser": {
+          "optional": true
+        },
+        "@unocss/eslint-plugin": {
+          "optional": true
+        },
+        "eslint-plugin-sonarjs": {
+          "optional": true
+        },
+        "prettier-plugin-astro": {
+          "optional": true
+        },
+        "eslint-plugin-jsx-a11y": {
+          "optional": true
+        },
+        "prettier-plugin-slidev": {
+          "optional": true
+        },
+        "@next/eslint-plugin-next": {
+          "optional": true
+        },
+        "@eslint-react/eslint-plugin": {
+          "optional": true
+        },
+        "eslint-plugin-react-refresh": {
+          "optional": true
+        },
+        "@angular-eslint/eslint-plugin": {
+          "optional": true
+        },
+        "@angular-eslint/template-parser": {
+          "optional": true
+        },
+        "eslint-plugin-vuejs-accessibility": {
+          "optional": true
+        },
+        "eslint-plugin-erasable-syntax-only": {
+          "optional": true
+        },
+        "@angular-eslint/eslint-plugin-template": {
+          "optional": true
+        }
+      }
     }
   },
   "historyStart": "2026-08-14",

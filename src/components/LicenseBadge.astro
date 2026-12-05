@@ -1,0 +1,16 @@
+---
+import { licenseBadge } from "../domain/license";
+import BadgeTip from "./BadgeTip.astro";
+const badge = licenseBadge(Astro.props.license);
+---
+
+<BadgeTip
+  id="license-terms"
+  label={"License: " + badge.label}
+  tone={"license license-" + badge.tone}
+>
+  <span slot="mark">{badge.label}</span>
+  <strong>Commercial distribution</strong>
+  <span>{badge.summary}</span>
+  {badge.label === "License terms" && <code>{badge.declaration}</code>}
+</BadgeTip>

@@ -5,9 +5,9 @@ interface Props {
   name: string;
   period: Period;
   page?: number;
-  sorted?: boolean;
+  sort?: string;
 }
-const { kind, name, period, page, sorted } = Astro.props;
+const { kind, name, period, page, sort } = Astro.props;
 ---
 
 <nav class="periods" aria-label="Download period">
@@ -16,7 +16,7 @@ const { kind, name, period, page, sorted } = Astro.props;
       aria-current={period === key ? "page" : undefined}
       href={
         detailUrl(kind, name, key as Period, page) +
-        (sorted ? "&sort=downloads" : "")
+        (sort && sort !== "recent" ? "&sort=" + sort : "")
       }
     >
       {label}

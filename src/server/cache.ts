@@ -1,6 +1,6 @@
 // Share cold reads and refreshes. Only completed values qualify for stale service.
-type CacheOptions = {
-  ttl?: number;
+type CacheOptions<T> = {
+  ttl?: number | ((value: T) => number);
   capacity?: number;
   now?: () => number;
   staleFor?: number;
@@ -15,11 +15,11 @@ export function createCache<T>({
   staleFor = 3_600_000,
   retryDelay = 30_000,
   invalidateOn,
-}: CacheOptions = {}) {
+}: CacheOptions<T> = {}) {
   type Entry = { value: T; expires: number; retryAt: number; error?: unknown };
   const values = new Map<string, Entry>();
   const pending = new Map<string, Promise<T>>();
-  return async (key: string, load: () => Promise<T>): Promise<T> => {
+  const read = async (key: string, load: () => Promise<T>): Promise<T> => {
     const entry = values.get(key);
     const time = now();
     if (entry && time < entry.expires) return entry.value;
@@ -35,7 +35,11 @@ export function createCache<T>({
         .then(load)
         .then((value) => {
           values.delete(key);
-          values.set(key, { value, expires: now() + ttl, retryAt: 0 });
+          values.set(key, {
+            value,
+            expires: now() + (typeof ttl === "function" ? ttl(value) : ttl),
+            retryAt: 0,
+          });
           if (values.size > capacity)
             values.delete(values.keys().next().value!);
           return value;
@@ -57,4 +61,12 @@ export function createCache<T>({
     }
     return request;
   };
+  return Object.assign(read, {
+    peek(key: string) {
+      const entry = values.get(key);
+      return entry && now() < entry.expires + staleFor
+        ? entry.value
+        : undefined;
+    },
+  });
 }

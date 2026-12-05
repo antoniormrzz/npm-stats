@@ -39,10 +39,115 @@ const server = createServer(async (req, res) => {
   if (path === "/health") return send(true);
   if (path === "/requests") return send(Object.fromEntries(requests));
   requests.set(req.url, (requests.get(req.url) || 0) + 1);
+  if (path.startsWith("/file-index/limit-demo"))
+    return send({ files: [{ path: "/" + "z".repeat(524288) }] });
+  if (path.startsWith("/file-index/type-outage")) return send({}, 503);
+  if (path.startsWith("/file-index/"))
+    return send({
+      files: [
+        { path: path.includes("history-tool") ? "/index.d.ts" : "/index.js" },
+      ],
+    });
+  if (path.startsWith("/@types/") && path.endsWith("/latest")) {
+    if (path === "/@types/community-demo/latest")
+      return send({ name: "@types/community-demo", version: "2.0.1" });
+    return send({}, 404);
+  }
+  if (path.startsWith("/archive-fixture")) {
+    const [, name, version] = path.split("/");
+    const manifest = (i) => ({
+      dependencies: { "old-lib": "1." + i + "." + "1".repeat(18000) },
+    });
+    if (version) return send(manifest(Number(version.split(".")[1])));
+    const versions = Object.fromEntries(
+      Array.from({ length: 105 }, (_, i) => ["1." + i + ".0", manifest(i)]),
+    );
+    return send({
+      "dist-tags": { latest: "1.104.0" },
+      versions,
+      readme: "# " + name,
+    });
+  }
+  if (path === "/portrait-demo")
+    return send({
+      "dist-tags": { latest: "1.0.0" },
+      versions: {
+        "1.0.0": {
+          author: { name: "A. Publisher", email: "same@example.org" },
+          _npmUser: { name: "first", email: "same@example.org" },
+          license: "MIT",
+        },
+      },
+      maintainers: [
+        "first",
+        "second",
+        "third",
+        "fourth",
+        "fifth",
+        "sixth",
+        "seventh",
+      ].map((name) => ({ name })),
+      readme: "# Portraits",
+    });
+  if (path.startsWith("/history-tool")) {
+    const versions = {
+      "1.0.0": { dependencies: { original: "^1" } },
+      "1.1.0-beta.1": { peerDependencies: { preview: "*" } },
+      "2.0.0": {
+        dependencies: { replacement: "^2" },
+        license: "Apache-2.0",
+        bin: { one: "a.js", two: "b.js" },
+      },
+    };
+    return send({
+      "dist-tags": { latest: "2.0.0" },
+      versions,
+      readme: "# History",
+      time: {
+        created: "2020-01-01T00:00:00Z",
+        "1.0.0": "2020-01-02T00:00:00Z",
+        "1.1.0-beta.1": "2020-06-01T00:00:00Z",
+        "2.0.0": "2021-01-01T00:00:00Z",
+      },
+    });
+  }
   if (path.includes("absent")) return send({}, 404);
   if (path.includes("unavailable")) return send({}, 503);
   if (path === "/-/v1/search") {
-    const user = url.searchParams.get("text").slice("maintainer:".length);
+    const term = url.searchParams.get("text");
+    if (!term.startsWith("maintainer:")) {
+      const offset = Number(url.searchParams.get("from"));
+      const packages = Array.from({ length: 23 }, (_, i) => ({
+        package: { name: "keyword-" + i, description: term },
+      }));
+      return send({
+        total: packages.length,
+        objects: packages.slice(offset, offset + 20),
+      });
+    }
+    const user = term.slice("maintainer:".length);
+    if (user === "sort-example")
+      return send({
+        total: 3,
+        objects: [
+          {
+            package: {
+              name: "zebra",
+              version: "2.0.0",
+              date: "2025-01-01T00:00:00Z",
+            },
+          },
+          { package: { name: "alpha" } },
+          {
+            package: {
+              name: "middle",
+              version: "3.0.0",
+              date: "2026-01-01T00:00:00Z",
+            },
+          },
+        ],
+      });
+
     if (user.startsWith("cohort-")) {
       const names = Array.from({ length: 130 }, (_, i) => user + "-" + i);
       names.push("@demo/scoped");
@@ -222,12 +327,18 @@ const server = createServer(async (req, res) => {
               },
               maintainers: [{ name: "vitebot" }],
               dependencies: Object.fromEntries(
-                Array.from({ length: 215 }, (_, i) => [
+                Array.from({ length: 225 }, (_, i) => [
                   "runtime-" + String(i).padStart(3, "0"),
                   "^2",
                 ]),
               ),
-              peerDependencies: { a: "1", b: "2", c: "3", "@demo/tool": "4" },
+              peerDependencies: {
+                "@demo/tool": "4",
+                a: "1",
+                ...Object.fromEntries(
+                  Array.from({ length: 18 }, (_, i) => ["peer-" + i, "2"]),
+                ),
+              },
               peerDependenciesMeta: { a: { optional: true } },
               devDependencies: { ignored: "1" },
             }

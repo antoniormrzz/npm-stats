@@ -236,11 +236,15 @@ export function maintainerCsv(ranked: Ranked[], range: Window) {
       .map((p, i) => [i + 1, p.name, range.start, range.end, p.downloads]),
   ]);
 }
-export function packageCsv(rows: Bucket[], period: Period) {
+export function packageCsv(
+  rows: Bucket[],
+  period: Period,
+  column: "downloads" | "cdn_hits" = "downloads",
+) {
   return period === "last-year"
     ? csv([
-        ["month", "period_start", "period_end", "downloads"],
+        ["month", "period_start", "period_end", column],
         ...rows.map((r) => [r.start.slice(0, 7), r.start, r.end, r.downloads]),
       ])
-    : csv([["date", "downloads"], ...rows.map((r) => [r.start, r.downloads])]);
+    : csv([["date", column], ...rows.map((r) => [r.start, r.downloads])]);
 }

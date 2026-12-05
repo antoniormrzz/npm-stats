@@ -1,0 +1,198 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { periodOf, periods, validName, detailUrl } from "../domain/packages";
+import { compareDownloads } from "../domain/comparison";
+import { getDownloads, Missing } from "../server/npm";
+const query = Astro.url.searchParams;
+const a = (query.get("a") || "").trim(),
+  b = (query.get("b") || "").trim(),
+  period = periodOf(query.get("period")),
+  growth = query.get("mode") === "growth";
+let result: ReturnType<typeof compareDownloads> | undefined,
+  error = "";
+if (
+  (a && !validName(a, "package")) ||
+  (b && !validName(b, "package")) ||
+  (a && a === b)
+) {
+  error = "Choose two different valid package names.";
+  Astro.response.status = 400;
+} else if (a && b)
+  try {
+    const [left, right] = await Promise.all([
+      getDownloads(a, period),
+      getDownloads(b, period),
+    ]);
+    result = compareDownloads(left, right, period, growth);
+  } catch (e) {
+    error =
+      e instanceof Missing
+        ? "Download history was not found for one of these packages."
+        : "Download history is temporarily unavailable. Try again.";
+    Astro.response.status = e instanceof Missing ? 404 : 502;
+  }
+const rows = result?.rows ?? [];
+const values = rows.flatMap((r) =>
+  r.values.filter((v): v is number => v !== null),
+);
+const min = Math.min(0, ...values),
+  max = Math.max(0, ...values);
+const x = (i: number) =>
+  55 + (rows.length === 1 ? 0.5 : i / Math.max(1, rows.length - 1)) * 530;
+const y = (v: number) => 148 - ((v - min) / (max - min || 1)) * 127;
+const paths = [0, 1].map((k) =>
+  rows
+    .map((r, i) =>
+      r.values[k] === null
+        ? ""
+        : (i && rows[i - 1].values[k] !== null ? "L" : "M") +
+          x(i) +
+          "," +
+          y(r.values[k]!),
+    )
+    .join(" "),
+);
+const label = (n: number) =>
+  Intl.NumberFormat("en", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(n) + (growth ? "%" : "");
+---
+
+<Layout
+  title={
+    a && b
+      ? a + " vs " + b + " · npm download comparison"
+      : "Compare npm downloads"
+  }
+  canonical={Astro.url.pathname + Astro.url.search}
+>
+  <h1>Compare packages</h1>
+  <form class="inline-form panel" action="/compare">
+    <label>
+      First package
+      <input name="a" value={a} required maxlength="214" />
+    </label>
+    <label>
+      Second package
+      <input name="b" value={b} required maxlength="214" />
+    </label>
+    <label>
+      Period
+      <select name="period">
+        {Object.entries(periods).map(([key, text]) => (
+          <option value={key} selected={key === period}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
+    <label>
+      Measure
+      <select name="mode">
+        <option value="downloads" selected={!growth}>
+          Downloads
+        </option>
+        <option value="growth" selected={growth}>
+          Growth
+        </option>
+      </select>
+    </label>
+    <button>Compare</button>
+  </form>
+  {error && <p>{error}</p>}
+  {result && (
+    <section class="panel comparison">
+      <h2>{growth ? "Growth" : "Downloads"}</h2>
+      <div class="compare-key">
+        {[a, b].map((name, i) => (
+          <a
+            class={i ? "second" : "first"}
+            href={detailUrl("package", name, period)}
+          >
+            {name}
+          </a>
+        ))}
+      </div>
+      {growth && result.baseline && <p>Change since {result.baseline}.</p>}
+      {result.zeroBaseline && (
+        <p>Growth is unavailable for a series starting at zero downloads.</p>
+      )}
+      {values.length ? (
+        <>
+          <svg
+            role="img"
+            aria-label={
+              a +
+              " and " +
+              b +
+              " " +
+              (growth ? "growth" : "downloads") +
+              " over time"
+            }
+            viewBox="0 0 600 180"
+          >
+            {[min, ...(max !== min ? [max] : [])].map((n) => (
+              <g>
+                <text x="50" y={y(n) + 4} text-anchor="end">
+                  {label(n)}
+                </text>
+                <line x1="55" x2="585" y1={y(n)} y2={y(n)} />
+              </g>
+            ))}
+            {paths.map((d, k) => (
+              <g class={k ? "second" : "first"}>
+                <path d={d} fill="none" />
+                {rows.map(
+                  (r, i) =>
+                    r.values[k] !== null && (
+                      <circle cx={x(i)} cy={y(r.values[k]!)} r="2.7" />
+                    ),
+                )}
+              </g>
+            ))}
+            <text x="55" y="174">
+              {rows[0].date}
+            </text>
+            <text x="585" y="174" text-anchor="end">
+              {rows.at(-1)?.end}
+            </text>
+          </svg>
+          <details>
+            <summary>Comparison values</summary>
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>{a}</th>
+                  <th>{b}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr>
+                    <th>{r.date}</th>
+                    {r.values.map((n) => (
+                      <td>
+                        {n === null
+                          ? "Unavailable"
+                          : n.toLocaleString("en-US", {
+                              maximumFractionDigits: 1,
+                            }) + (growth ? "%" : "")}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        </>
+      ) : (
+        <p>No comparable observations for this period.</p>
+      )}
+      {period === "last-year" && (
+        <p>Only complete calendar months are included.</p>
+      )}
+    </section>
+  )}
+</Layout>

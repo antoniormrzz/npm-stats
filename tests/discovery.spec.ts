@@ -1,0 +1,338 @@
+import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+test("npm aliases resolve once and keyword search paginates without JavaScript", async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  for (const [path, target] of [
+    ["/~sort-example", "/user/sort-example?period=last-month"],
+    [
+      "/package/@demo/tool?activeTab=readme",
+      "/package/%40demo%2Ftool?period=last-month#readme",
+    ],
+    [
+      "/package/history-tool/v/1.0.0",
+      "/package/history-tool?period=last-month&depVersion=1.0.0#dependencies",
+    ],
+  ]) {
+    const r = await request.get(path, { maxRedirects: 0 });
+    expect(r.status()).toBe(308);
+    expect(
+      new URL(r.headers().location, baseURL).pathname +
+        new URL(r.headers().location, baseURL).search +
+        new URL(r.headers().location, baseURL).hash,
+    ).toBe(target);
+    expect((await request.get(target, { maxRedirects: 0 })).status()).toBe(200);
+  }
+  const page = await browser.newPage({ baseURL, javaScriptEnabled: false });
+  await page.goto("/");
+  await page.getByLabel("Name", { exact: true }).fill("absent-search");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.locator(".search-results li")).toHaveCount(20);
+  await page.getByRole("link", { name: "Next page" }).click();
+  await expect(page.locator(".search-results li")).toHaveCount(3);
+  await page.goto("/");
+  await page.getByLabel("Search by").selectOption("keywords");
+  await page.getByLabel("Name", { exact: true }).fill("react");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.locator(".search-results li")).toHaveCount(20);
+  await page.goto("/package/history-tool?depVersion=1.0.0");
+  await expect(page.locator("#dependencies")).toContainText("original");
+  await page.getByText("View counts", { exact: true }).click();
+  await expect(page.locator(".data-table table")).toBeVisible();
+  await page.close();
+});
+test("shared type checks, accessible license and pinned release changes", async ({
+  page,
+  request,
+}, info) => {
+  const pkg = "history-tool-" + info.project.name;
+  const graphRequests: string[] = [];
+  page.on("request", (req) => {
+    const url = new URL(req.url());
+    if (url.pathname === "/api/releases")
+      graphRequests.push(url.searchParams.get("version") ?? "catalog");
+  });
+  await page.goto("/package/" + pkg);
+  await expect(page.locator("package-types [data-evidence]")).toHaveText(
+    "Bundled types",
+  );
+  await page.getByLabel("License: Apache-2.0").click();
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Preserve required notices",
+  );
+  await expect(page.locator(".release-dates")).toContainText("2020-01-01");
+  await page.getByText("Run package CLI", { exact: true }).click();
+  await page.getByLabel("Executable").selectOption("two");
+  await expect(page.locator(".install")).toContainText(
+    "npm exec --package=" + pkg + " -- two",
+  );
+  await page.locator("#dependencies").scrollIntoViewIfNeeded();
+  const timeline = page.getByRole("slider", { name: "Release timeline" });
+  await expect(timeline).toBeEnabled();
+  const change = page.getByRole("button", { name: "2 changes" });
+  await change.click();
+  await expect(page.getByRole("dialog")).toContainText("1.0.0 → 2.0.0");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Include prereleases" }).click();
+  const card = page.locator("#dependencies"),
+    canvas = card.locator(".react-flow");
+  const dimensions = () =>
+    card.evaluate((el) => [
+      el.getBoundingClientRect().height,
+      el.getBoundingClientRect().top + scrollY,
+    ]);
+  const initialSize = await dimensions();
+  await canvas.evaluate((el) =>
+    el.setAttribute("data-timeline-test", "mounted"),
+  );
+  await timeline.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".dep-node.peers")).toContainText("preview");
+  await expect(canvas).toHaveAttribute("data-timeline-test", "mounted");
+  expect(await dimensions()).toEqual(initialSize);
+  await expect(page.getByLabel("Release timeline")).toHaveAttribute(
+    "aria-valuetext",
+    "1.1.0-beta.1",
+  );
+  await expect(page.getByRole("link", { name: "Permalink" })).toHaveAttribute(
+    "href",
+    /depVersion=1.1.0-beta.1/,
+  );
+  expect(graphRequests).toEqual(["catalog"]);
+  await page.reload();
+  await expect(page.locator("package-types [data-evidence]")).toHaveText(
+    "Bundled types",
+  );
+  const log = await (
+    await request.get("http://127.0.0.1:4391/requests")
+  ).json();
+  expect(log["/file-index/" + pkg + "@2.0.0/?meta"]).toBe(1);
+  expect(log["/%40types%2F" + pkg + "/latest"]).toBeUndefined();
+  for (const child of ["original", "preview", "replacement"])
+    expect(log["/" + child]).toBeUndefined();
+  await page.goto("/package/community-demo");
+  await page.getByRole("button", { name: "TypeScript support" }).focus();
+  await expect(page.getByRole("tooltip")).toContainText("Community types");
+  await expect(page.locator("package-types a")).toHaveAttribute(
+    "href",
+    "/package/%40types%2Fcommunity-demo",
+  );
+});
+test("oversized and unavailable type indexes remain unknown and back off across readers", async ({
+  request,
+}, info) => {
+  for (const name of ["limit-demo-", "type-outage-"].map(
+    (prefix) => prefix + info.project.name,
+  )) {
+    expect((await request.get("/package/" + name)).status()).toBe(200);
+    const url = "/api/types?name=" + name + "&version=1.0.0";
+    for (const r of await Promise.all([request.get(url), request.get(url)]))
+      expect(await r.json()).toEqual({ label: "Unknown" });
+    await request.get(url);
+    const log = await (
+      await request.get("http://127.0.0.1:4391/requests")
+    ).json();
+    expect(log["/file-index/" + name + "@1.0.0/?meta"]).toBe(1);
+    expect(log["/%40types%2F" + name + "/latest"]).toBe(1);
+  }
+});
+
+test("oversized release archives support older exact versions and reuse predecessor reads", async ({
+  page,
+  request,
+}, info) => {
+  const name = "archive-fixture-" + info.project.name;
+  const selected: string[] = [],
+    catalogs: string[] = [];
+  page.on("request", (req) => {
+    const url = new URL(req.url());
+    if (url.pathname !== "/api/releases") return;
+    const version = url.searchParams.get("version");
+    if (version) selected.push(version);
+    else catalogs.push(url.href);
+  });
+  const registryLog = async () =>
+    (await request.get("http://127.0.0.1:4391/requests")).json();
+  await page.goto("/package/" + name);
+  await page.locator("#dependencies").scrollIntoViewIfNeeded();
+  const slider = page.getByRole("slider", { name: "Release timeline" });
+  await expect(slider).toBeEnabled();
+  await expect(slider).toHaveAttribute("max", "29");
+  await expect(page.locator(".version-picker option")).toHaveCount(30);
+  await expect(
+    page.getByRole("button", { name: "1 change", exact: true }),
+  ).toBeVisible();
+  expect(catalogs).toHaveLength(1);
+  expect(selected).toEqual([]);
+  const initialLog = await registryLog();
+  expect(initialLog["/" + name]).toBe(1);
+  expect(
+    Object.keys(initialLog).filter((k) => k.startsWith("/" + name + "/")),
+  ).toEqual([]);
+
+  await slider.focus();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(slider).toHaveAttribute("aria-valuetext", "1.77.0");
+  await expect.poll(() => selected.slice()).toEqual(["1.77.0"]);
+  const changes = page.getByRole("button", { name: "1 change", exact: true });
+  await changes.click();
+  await expect(page.getByRole("dialog")).toContainText("1.76.0 → 1.77.0");
+  await page.keyboard.press("Escape");
+
+  await slider.scrollIntoViewIfNeeded();
+  const rect = (await slider.boundingBox())!;
+  const move = (fraction: number) =>
+    page.mouse.move(rect.x + rect.width * fraction, rect.y + rect.height / 2);
+  await move(0.08);
+  await page.mouse.down();
+  await move(0.35);
+  await page.waitForTimeout(350);
+  await move(0.65);
+  await page.waitForTimeout(350);
+  expect(selected).toEqual(["1.77.0"]);
+  const finalVersion = await slider.getAttribute("aria-valuetext");
+  expect(finalVersion).not.toBe("1.77.0");
+  await page.mouse.up();
+  await expect.poll(() => selected.slice()).toEqual(["1.77.0", finalVersion]);
+  await changes.click();
+  await expect(page.getByRole("dialog")).toContainText("→ " + finalVersion);
+  await page.keyboard.press("Escape");
+  await page.getByLabel("Release", { exact: true }).selectOption("1.77.0");
+  await changes.click();
+  await expect(page.getByRole("dialog")).toContainText("1.76.0 → 1.77.0");
+  expect(selected).toHaveLength(2);
+
+  // An independent reader uses the same two cached manifests.
+  const r = await request.get("/api/releases?name=" + name + "&version=1.77.0");
+  expect(r.status()).toBe(200);
+  const log = await registryLog();
+  for (const version of ["1.76.0", "1.77.0"])
+    expect(log["/" + name + "/" + version]).toBe(1);
+  expect(
+    Object.keys(log).filter((k) => k.startsWith("/" + name + "/")),
+  ).toHaveLength(4);
+  expect(log["/old-lib"]).toBeUndefined();
+  await page.goto("/package/" + name + "?depVersion=1.2.0#dependencies");
+  await expect(slider).toBeEnabled();
+  await expect(page.locator(".version-picker option")).toHaveCount(30);
+  await changes.click();
+  await expect(page.getByRole("dialog")).toContainText("1.1.0 → 1.2.0");
+});
+test("compare packages on shared dates, and sort the maintainer listing by published date or name", async ({
+  page,
+}) => {
+  await page.goto("/package/demo");
+  await page.getByRole("link", { name: "Compare packages" }).click();
+  await page.getByLabel("Second package").fill("gap");
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(page.getByRole("img", { name: /demo and gap/ })).toBeVisible();
+  await page.getByLabel("Measure").selectOption("growth");
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await page.getByText("Comparison values").click();
+  await expect(page.locator("tbody tr").nth(1)).toContainText("Unavailable");
+  await page.goto("/user/sort-example");
+  const profile = page
+    .locator(".packages-heading")
+    .getByRole("link", { name: "npm profile for @sort-example" });
+  await expect(profile).toHaveAttribute(
+    "href",
+    "https://www.npmjs.com/~sort-example",
+  );
+  await expect(profile).toHaveText("");
+  const first = page.locator(".listing li").first();
+  await expect(first).toContainText("middle");
+  await expect(first).toContainText("2026-01-01");
+  await page.getByLabel("Package order").selectOption("name");
+  await expect(first).toContainText("alpha");
+});
+test("counts preserve the chart layout, scroll and keyboard focus", async ({
+  page,
+}, info) => {
+  if (info.project.name === "mobile")
+    await page.setViewportSize({ width: 320, height: 720 });
+  let resume!: () => void;
+  const paused = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route("**/downloads/range/**", async (r) => {
+    await paused;
+    await r.continue();
+  });
+  await page.goto("/user/annual-example?period=last-year");
+  const listing = page.locator(".listing");
+  const top = () =>
+    listing.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  const before = await top();
+  await page.locator(".market").scrollIntoViewIfNeeded();
+  resume();
+  const button = page.getByRole("button", { name: "View counts" });
+  await button.scrollIntoViewIfNeeded();
+  expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
+  await button.focus();
+  const scroll = await page.evaluate(() => window.scrollY);
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .include(".counts-dialog")
+        .withTags(["wcag2a", "wcag2aa"])
+        .analyze()
+    ).violations.map((v) => v.id),
+  ).toEqual([]);
+  if (info.project.name === "mobile")
+    expect((await dialog.boundingBox())?.height).toBe(720);
+  await page.keyboard.press("Escape");
+  await expect(button).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+  expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
+});
+
+test("linked author, five avatar overflow, resource icons and focusable license terms", async ({
+  page,
+}) => {
+  await page.goto("/package/portrait-demo");
+  const byline = page.locator(".byline");
+  await expect(
+    byline.getByRole("link", { name: "A. Publisher" }),
+  ).toHaveAttribute("href", /user\/first/);
+  await expect(byline).not.toContainText("Published by");
+  await expect(page.locator(".person")).toHaveCount(5);
+  await page.getByRole("button", { name: "Show 1 more maintainers" }).click();
+  await expect(page.getByRole("link", { name: "@seventh" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  const license = page.getByLabel("License: MIT");
+  await license.focus();
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toBeHidden();
+  await byline.getByRole("link", { name: "A. Publisher" }).focus();
+  await license.hover();
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  const resources = page.getByRole("navigation", { name: "Package resources" });
+  await expect(resources.getByRole("link", { name: "Socket" })).toHaveAttribute(
+    "href",
+    /socket.dev/,
+  );
+  const badges = page.locator(".meta-row .meta-badge");
+  expect(
+    await badges.evaluateAll((nodes) =>
+      nodes.map((n) => n.getBoundingClientRect().height),
+    ),
+  ).toEqual([26, 26, 26]);
+  const trigger = (await license.boundingBox())!;
+  const surface = (await page.locator(".badge-surface:visible").boundingBox())!;
+  expect(surface.y - trigger.y - trigger.height).toBeGreaterThanOrEqual(7);
+  await expect(byline.locator(".identity-link .portrait")).toHaveCount(1);
+  await expect(
+    byline.getByRole("link", { name: "@first", exact: true }),
+  ).toHaveCount(0);
+  await expect(resources).not.toContainText("↗");
+});

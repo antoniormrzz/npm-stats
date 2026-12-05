@@ -1,0 +1,12 @@
+---
+import { avatarUrl } from "../domain/packages";
+interface Props {
+  name: string;
+}
+const { name } = Astro.props;
+---
+
+<span class="portrait" aria-hidden="true">
+  <span>{name.slice(0, 2)}</span>
+  <img src={avatarUrl(name)} alt="" loading="lazy" width="32" height="32" />
+</span>

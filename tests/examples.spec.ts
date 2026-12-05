@@ -1,14 +1,14 @@
 import { expect, test } from "@playwright/test";
 
 const examples = [
-  { name: "@babel/preset-env", branch: "runtime", visible: 9, more: 54 },
-  { name: "express", branch: "runtime", visible: 9, more: 19 },
-  { name: "@angular/material", branch: "peers", visible: 3, more: 3 },
+  { name: "@babel/preset-env", branch: "runtime", visible: 18, more: 45 },
+  { name: "express", branch: "runtime", visible: 19, more: 9 },
+  { name: "@angular/material", branch: "peers", visible: 6, more: 0 },
   {
     name: "@stdlib/math-base-special",
     branch: "runtime",
-    visible: 9,
-    more: 338,
+    visible: 19,
+    more: 328,
   },
 ];
 for (const { name, branch, visible, more } of examples) {
@@ -28,9 +28,6 @@ for (const { name, branch, visible, more } of examples) {
       const group = widget.locator(".dep-node." + branch);
       await expect(group.getByRole("link")).toHaveCount(visible);
       const toggle = group.getByRole("button");
-      await expect(toggle).toHaveAccessibleName(
-        new RegExp("^" + more + " more"),
-      );
       const requests: string[] = [];
       page.on("request", (req) => {
         if (
@@ -39,16 +36,26 @@ for (const { name, branch, visible, more } of examples) {
         )
           requests.push(req.url());
       });
-      await toggle.click({ timeout: 2000 });
-      const overflow = page.getByRole("dialog");
-      await expect(overflow).toBeVisible({ timeout: 2000 });
-      await expect(overflow.getByRole("link")).toHaveCount(Math.min(200, more));
-      if (more > 200)
-        await expect(overflow).toContainText(
-          more - 200 + " additional dependencies",
+      if (more) {
+        await widget.getByRole("button", { name: "Fit graph" }).click();
+        await expect(toggle).toHaveAccessibleName(
+          new RegExp("^" + more + " more"),
         );
-      await page.keyboard.press("Escape");
-      await expect(toggle).toBeFocused();
+        await toggle.click({ timeout: 2000 });
+        const overflow = page.getByRole("dialog");
+        await expect(overflow).toBeVisible({ timeout: 2000 });
+        await expect(overflow.getByRole("link")).toHaveCount(
+          Math.min(200, more),
+        );
+        if (more > 200)
+          await expect(overflow).toContainText(
+            more - 200 + " additional dependencies",
+          );
+        await page.keyboard.press("Escape");
+        await expect(toggle).toBeFocused();
+      } else {
+        await expect(toggle).toHaveCount(0);
+      }
       await widget
         .getByRole("button", { name: "List" })
         .click({ timeout: 2000 });
@@ -102,7 +109,7 @@ for (const path of ["/package/bower", "/user/annual-example"]) {
         /2026-11-01 – 2026-11-30/,
       );
       if (path.startsWith("/package")) {
-        await page.getByText("View monthly counts").click();
+        await page.getByRole("button", { name: "View counts" }).click();
         await expect(page.locator(".data-table tbody tr").last()).toContainText(
           "Dec 2026 (partial month)",
         );
@@ -112,7 +119,7 @@ for (const path of ["/package/bower", "/user/annual-example"]) {
           ),
         ).toContain("2026-12,2026-12-01,2026-12-03,");
       } else {
-        await chart.getByText("View download counts").click();
+        await chart.getByRole("button", { name: "View counts" }).click();
         await expect(chart.locator("tbody tr").last()).toContainText(
           "2026-12-03 (partial month)",
         );

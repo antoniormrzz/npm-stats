@@ -248,6 +248,13 @@
   margin-inline-start: auto;
   font-size: 0.75rem;
 }
+.dep-columns {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 32px;
+  cursor: pointer;
+}
 @media (max-width: 40rem) {
   .dep-legend small {
     flex-basis: 100%;
@@ -263,5 +270,225 @@
   }
   .dep-tools {
     inset-inline: 0.25rem;
+  }
+}
+.dependency-view .summary {
+  min-height: 48px;
+}
+.dependency-stage {
+  --canvas-height: clamp(25rem, 55vh, 35rem);
+  block-size: calc(var(--canvas-height) + 3.75rem);
+}
+.dependency-stage .dep-legend {
+  height: 3.75rem;
+  margin: 0;
+  align-content: center;
+}
+.dependency-stage .dep-canvas {
+  height: var(--canvas-height);
+}
+.dependency-stage .dependency-list {
+  block-size: 100%;
+  overflow: auto;
+  margin: 0;
+  padding: 1rem;
+  align-content: start;
+}
+.release-strip {
+  margin-top: 0.85rem;
+  padding: 0.8rem 0.1rem 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+}
+.release-row,
+.release-meta,
+.release-title,
+.diff-action,
+.mini-action {
+  display: flex;
+  align-items: center;
+}
+.release-row {
+  gap: 0.5rem;
+  min-width: 0;
+}
+.release-title {
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.release-strip svg,
+.changes-dialog svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+.release-row .version-picker {
+  font:
+    600 0.82rem ui-monospace,
+    monospace;
+  min-height: 36px;
+  width: 9em;
+  max-width: 36%;
+  padding: 0.4rem 1.6rem 0.4rem 0.6rem;
+}
+.release-date,
+.release-meta {
+  font-size: 0.73rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.release-date {
+  margin-right: auto;
+}
+.release-slider {
+  width: 100%;
+  min-height: 32px;
+  accent-color: #9bbce3;
+  cursor: pointer;
+  margin: 0;
+}
+.release-meta {
+  justify-content: space-between;
+  gap: 0.4rem;
+  height: 28px;
+}
+.release-meta > span:first-child,
+.release-meta > span:last-child {
+  max-width: 25%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mini-action,
+.diff-action {
+  justify-content: center;
+  color: var(--accent);
+  background: var(--raised);
+  border-radius: 0.4rem;
+  border: 1px solid var(--line);
+  text-decoration: none;
+}
+.mini-action {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0.35rem;
+}
+.mini-action[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+.diff-action {
+  gap: 0.4rem;
+  padding: 0.2rem 0.55rem;
+  min-height: 28px;
+  font-size: 0.75rem;
+}
+.changes-dialog ul {
+  padding: 0;
+  list-style: none;
+}
+.changes-dialog li {
+  display: grid;
+  grid-template-columns: 5em 1fr;
+  gap: 0.5rem;
+  border-top: 1px solid var(--line);
+  padding: 0.6rem 0;
+  overflow-wrap: anywhere;
+}
+.change-kind,
+.changes-dialog small,
+.changes-dialog code {
+  font-size: 0.77rem;
+  color: var(--muted);
+}
+.changes-dialog code {
+  display: block;
+  margin-top: 0.25rem;
+}
+@media (max-width: 40rem) {
+  .dependency-stage {
+    --canvas-height: clamp(23rem, 58svh, 31rem);
+    block-size: calc(var(--canvas-height) + 4.75rem);
+  }
+  .dependency-stage .dep-legend {
+    height: 4.75rem;
+    gap: 0.2rem 0.75rem;
+  }
+  .release-row {
+    gap: 0.25rem;
+  }
+  .release-title svg {
+    display: none;
+  }
+}
+.release-date {
+  white-space: nowrap;
+}
+.release-slider {
+  display: block;
+  appearance: none;
+  background: transparent;
+  outline-offset: 2px;
+}
+.release-slider::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 5px;
+  background: linear-gradient(
+    to right,
+    #7695b9 var(--progress),
+    #2b394a var(--progress)
+  );
+}
+.release-slider::-webkit-slider-thumb {
+  appearance: none;
+  margin-top: -5px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #c1d0df;
+  border: 3px solid #6882a0;
+  box-shadow: 0 0 0 2px var(--paper);
+}
+.release-slider::-moz-range-track {
+  height: 5px;
+  background: #2b394a;
+  border-radius: 5px;
+}
+.release-slider::-moz-range-progress {
+  height: 5px;
+  background: #7695b9;
+}
+.release-slider::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border: 2px solid #6882a0;
+  border-radius: 50%;
+  background: #c1d0df;
+}
+@media (max-width: 40rem) {
+  .release-title {
+    font-size: 0;
+  }
+  .release-title svg {
+    display: block;
+  }
+  .release-row .version-picker {
+    width: 8em;
+  }
+}
+.view-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+.view-controls svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+@media (max-width: 40rem) {
+  .view-controls button {
+    padding: 0.35rem 0.55rem;
   }
 }

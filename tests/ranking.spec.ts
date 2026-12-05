@@ -3,19 +3,20 @@ test("sort the entire maintainer listing and retain the order across pages and p
   page,
 }) => {
   await page.goto("/user/many?period=last-week");
-  await page.getByRole("link", { name: "Most downloaded" }).click();
+  await page.getByLabel("Package order").selectOption("downloads");
   const leaders = page.getByRole("region", {
     name: "Top packages by downloads",
   });
   await expect(leaders.locator("tbody tr")).toHaveCount(5);
   await expect(leaders.locator("tbody tr").first()).toContainText("0.4%");
   await expect(page.locator(".listing li").nth(2)).toContainText("item-10");
-  await page.getByRole("link", { name: "Next →" }).click();
-  await expect(page).toHaveURL(/page=2&sort=downloads/);
+  await page.getByLabel("Page number").fill("2");
+  await page.getByRole("button", { name: "Go to page" }).click();
+  await expect(page).toHaveURL(/sort=downloads.*page=2/);
   await expect(page.locator(".listing li").first()).toContainText("item-107");
   await page.getByRole("link", { name: "Yearly", exact: true }).click();
   await expect(page).toHaveURL(/period=last-year&page=2&sort=downloads/);
-  await page.getByRole("link", { name: "Registry order" }).click();
+  await page.getByLabel("Package order").selectOption("registry");
   await expect(leaders).toHaveCount(0);
   await page.goto("/");
   await expect(

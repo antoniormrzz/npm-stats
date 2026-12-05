@@ -1,11 +1,26 @@
+import type { Listing } from "../domain/listings";
+import {
+  releaseCatalog,
+  releaseIndex,
+  prerelease,
+  timelineLimit,
+  declarations,
+  releasePair,
+  releaseGraph,
+  type Release,
+  type ReleaseGraph,
+  type Snapshot as ReleaseSnapshot,
+} from "../domain/releases";
 import { retryAfterTime } from "../domain/retry";
 import { setTimeout as delay } from "node:timers/promises";
 import { createCache } from "./cache";
 import {
+  validName,
   hasReadme,
   packageInfo,
   pageItems,
   type Metadata,
+  type Manifest,
   type Period,
 } from "../domain/packages";
 
@@ -76,34 +91,85 @@ async function publishedReadme(name: string, version: string, filename = "") {
     // The published file is optional. Registry metadata still renders on a CDN outage.
   }
 }
-const metadata = createCache<ReturnType<typeof packageInfo>>({
+function packageSummary(pack: Metadata) {
+  const info = packageInfo(pack);
+  const index = releaseIndex(pack);
+  const catalog = releaseCatalog(pack, undefined, index);
+  const current = declarations(pack.versions[info.version]);
+  // A large archive still opens at the displayed version without another registry read.
+  const includePre = prerelease(info.version);
+  const visible = catalog.releases
+    .filter((r) => includePre || !prerelease(r.version))
+    .slice(-timelineLimit);
+  let initialGraph: ReleaseGraph | undefined;
+  if (!catalog.snapshots || !visible.some((r) => r.version === info.version)) {
+    const { selected, previous } = releasePair(index, info.version, includePre);
+    initialGraph = releaseGraph(
+      selected,
+      current,
+      previous,
+      previous && declarations(pack.versions[previous.version]),
+    );
+  }
+  return { ...info, index, catalog, current, initialGraph };
+}
+const metadata = createCache<ReturnType<typeof packageSummary>>({
   invalidateOn: (error) => error instanceof Missing,
 });
+export const cachedMetadata = (name: string) =>
+  metadata.peek(encodeURIComponent(name));
 const ranges = createCache<ReturnType<typeof normalizeHistory>>();
-export async function getPackage(name: string, period: Period) {
+export function getPackageMetadata(name: string) {
   const key = encodeURIComponent(name);
-  const rangeUrl = downloadsApi + "/downloads/range/" + period + "/" + key;
+  return metadata(key, async () => {
+    const pack = await json<Metadata>(registry + "/" + key);
+    const info = packageSummary(pack);
+    if (!info.readme)
+      info.readme = await publishedReadme(
+        name,
+        info.version,
+        pack.readmeFilename,
+      );
+    return info;
+  });
+}
+export function getDownloads(name: string, period: Period) {
+  const url =
+    downloadsApi +
+    "/downloads/range/" +
+    period +
+    "/" +
+    encodeURIComponent(name);
+  return ranges(url, async () => normalizeHistory(await json(url), period));
+}
+export async function getPackage(name: string, period: Period) {
   const [info, history] = await Promise.all([
-    metadata(key, async () => {
-      const pack = await json<Metadata>(registry + "/" + key);
-      const info = packageInfo(pack);
-      if (!info.readme)
-        info.readme = await publishedReadme(
-          name,
-          info.version,
-          pack.readmeFilename,
-        );
-      return info;
-    }),
-    ranges(rangeUrl, async () =>
-      normalizeHistory(await json(rangeUrl), period),
-    ).catch(() => undefined),
+    getPackageMetadata(name),
+    getDownloads(name, period).catch(() => undefined),
   ]);
   return { ...info, history };
 }
 
-type SearchResult = { total: number; objects: { package: { name: string } }[] };
-const listings = createCache<string[]>();
+type SearchResult = { total: number; objects: { package: Listing }[] };
+export const normalizeQuery = (q: string) => q.trim().replace(/\s+/g, " ");
+const searches = createCache<{ total: number; packages: Listing[] }>();
+export function searchPackages(text: string, page: number) {
+  const q = new URLSearchParams({
+    text,
+    size: "20",
+    from: String((page - 1) * 20),
+  });
+  return searches(q.toString(), async () => {
+    const result = await json<SearchResult>(registry + "/-/v1/search?" + q);
+    return {
+      total: result.total,
+      packages: result.objects
+        .map((row) => row.package)
+        .filter((p) => validName(p.name, "package")),
+    };
+  });
+}
+const listings = createCache<Listing[]>();
 type Snapshot = { ranked: Ranked[]; range?: Window; total: number };
 const counts = createCache<Snapshot>();
 async function listPackages(name: string) {
@@ -119,12 +185,19 @@ async function listPackages(name: string) {
     return json<SearchResult>(registry + "/-/v1/search?" + q);
   };
   const first = await search(0);
-  const names = first.objects.map((row) => row.package.name);
+  const entries = first.objects.map((row) => row.package);
   for (let from = 250; from < first.total; from += 250) {
     const next = await search(from);
-    names.push(...next.objects.map((row) => row.package.name));
+    entries.push(...next.objects.map((row) => row.package));
   }
-  return [...new Set(names)];
+  return [
+    ...new Map(
+      entries.map((p) => [
+        p.name,
+        { name: p.name, date: p.date, version: p.version },
+      ]),
+    ).values(),
+  ];
 }
 // Give a failed group one retry inside the original request deadline.
 async function pointGroup(url: string) {
@@ -250,7 +323,8 @@ async function snapshot(
 
 export async function getUser(name: string, period: Period, page: number) {
   if (!page) throw new Missing();
-  const names = await listings(name, () => listPackages(name));
+  const entries = await listings(name, () => listPackages(name));
+  const names = entries.map((e) => e.name);
   const packages = pageItems(names, page);
   if (!packages.length) throw new Missing();
   const eligible = names.filter((n) => !n.startsWith("@"));
@@ -261,6 +335,7 @@ export async function getUser(name: string, period: Period, page: number) {
   );
   return {
     packages,
+    entries,
     names,
     count: names.length,
     pages: Math.ceil(names.length / 10),
@@ -268,4 +343,39 @@ export async function getUser(name: string, period: Period, page: number) {
     scoped: names.length - eligible.length,
     unknown: eligible.length - (stats?.ranked.length ?? 0),
   };
+}
+
+const oldReleases = createCache<ReleaseSnapshot>();
+export async function releaseSelection(
+  name: string,
+  version: string,
+  includePre: boolean,
+) {
+  const info = await getPackageMetadata(name),
+    catalog = info.catalog;
+  const { selected, previous } = releasePair(info.index, version, includePre);
+  if (!selected) throw new Missing();
+  async function load(r: Release) {
+    if (r.version === info.version) return info.current;
+    const cached = catalog.releases.find(
+      (release) => release.version === r.version,
+    );
+    if (catalog.snapshots && cached) return catalog.snapshots[cached.snapshot];
+    return oldReleases(name + "@" + r.version, async () =>
+      declarations(
+        await json<Manifest>(
+          registry +
+            "/" +
+            encodeURIComponent(name) +
+            "/" +
+            encodeURIComponent(r.version),
+        ),
+      ),
+    );
+  }
+  const [current, prior] = await Promise.all([
+    load(selected),
+    previous ? load(previous).catch(() => undefined) : undefined,
+  ]);
+  return releaseGraph(selected, current, previous, prior);
 }

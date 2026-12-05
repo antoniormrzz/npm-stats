@@ -1,0 +1,26 @@
+import type { APIRoute } from "astro";
+import {
+  getPackageMetadata,
+  releaseSelection,
+  Missing,
+} from "../../server/npm";
+import { validName } from "../../domain/packages";
+export const GET: APIRoute = async ({ url }) => {
+  const name = url.searchParams.get("name") || "",
+    version = url.searchParams.get("version");
+  if (!validName(name, "package")) return new Response(null, { status: 400 });
+  try {
+    if (version)
+      return Response.json(
+        await releaseSelection(
+          name,
+          version,
+          url.searchParams.get("pre") === "1",
+        ),
+      );
+    const { catalog } = await getPackageMetadata(name);
+    return Response.json(catalog);
+  } catch (e) {
+    return new Response(null, { status: e instanceof Missing ? 404 : 502 });
+  }
+};

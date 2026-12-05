@@ -1,21 +1,22 @@
 ---
-import CsvLink from "../../components/CsvLink.astro";
-import Dependencies from "../../components/Dependencies";
-import CdnHits from "../../components/CdnHits";
-import Market from "../../components/Market";
-import { buckets, packageCsv, isPartialMonth } from "../../domain/statistics";
+import PackageMarket from "../../components/PackageMarket";
+import type { ReleaseGraph } from "../../domain/releases";
+import ReleaseExplorer from "../../components/ReleaseExplorer";
+import PackageTypes from "../../components/PackageTypes.astro";
+import LicenseBadge from "../../components/LicenseBadge.astro";
 import Layout from "../../layouts/Layout.astro";
 import Failure from "../../components/Failure.astro";
+import PackageResources from "../../components/PackageResources.astro";
+import PackageCredits from "../../components/PackageCredits.astro";
 import Install from "../../components/Install";
-import Periods from "../../components/Periods.astro";
 import Readme from "../../components/Readme";
+import { nameFromPath, periodOf, detailUrl } from "../../domain/packages";
 import {
-  nameFromPath,
-  periodOf,
-  detailUrl,
-  countLabel,
-} from "../../domain/packages";
-import { downloadsApi, getPackage, Missing } from "../../server/npm";
+  downloadsApi,
+  getPackage,
+  releaseSelection,
+  Missing,
+} from "../../server/npm";
 const name = nameFromPath(Astro.url.pathname, "package");
 const period = periodOf(Astro.url.searchParams.get("period"));
 let data;
@@ -25,9 +26,26 @@ try {
 } catch (error) {
   Astro.response.status = error instanceof Missing ? 404 : 502;
 }
+const selected = Astro.url.searchParams.get("depVersion");
+let graph: ReleaseGraph | undefined = data
+    ? (data.initialGraph ?? {
+        version: data.version,
+        date: data.published,
+        branches: data.branches,
+      })
+    : undefined,
+  unavailable = false;
+const includePre =
+  Astro.url.searchParams.get("pre") === "1" ||
+  !!selected?.split("+")[0].includes("-");
+if (selected && data)
+  try {
+    graph = await releaseSelection(name, selected, includePre);
+  } catch {
+    unavailable = true;
+    graph = { version: selected, date: undefined, branches: [] };
+  }
 const history = data?.history;
-const rows = history ? buckets(history.series, period, history.range) : [];
-const yearly = period === "last-year";
 const title = data
   ? "npm Download Statistics for " +
     name +
@@ -40,127 +58,91 @@ const description =
   name +
   ". Learn how to install and remove Package " +
   name +
-  " using npm, Yarn, and pnpm.";
+  " using npm, Yarn, pnpm, Bun, and Deno.";
 ---
 
 <Layout {title} {description} canonical={detailUrl("package", name, period)}>
   {data ? (
     <>
       <header class="identity">
-        <span class="caption">npm package</span>
         <h1>{name}</h1>
-        <div class="byline">
-          <code>v{data.version}</code>
-          {data.author && <span>By {data.author}</span>}
-          {data.publisher && (
-            <span>
-              {data.service ? "Published via " : "Published by "}
-              {data.service || !data.maintainers.includes(data.publisher) ? (
-                data.publisher
-              ) : (
-                <a href={detailUrl("user", data.publisher, period)}>
-                  @{data.publisher}
-                </a>
-              )}
-            </span>
-          )}
-          {data.maintainers.length > 0 && (
-            <span>
-              Maintained by{" "}
-              {data.maintainers.map((m, i) => (
-                <>
-                  {i > 0 && ", "}
-                  <a href={detailUrl("user", m, period)}>@{m}</a>
-                </>
-              ))}
-            </span>
-          )}
+        <div class="meta-row">
+          <code class="meta-badge version-badge">v{data.version}</code>
+          <LicenseBadge license={data.license} />
+          <PackageTypes
+            name={name}
+            version={data.version}
+            manifest={data.typeManifest}
+          />
         </div>
-        <nav class="links" aria-label="Package resources">
-          <a href={"https://www.npmjs.com/package/" + name}>npm ↗</a>
-          {data.home && <a href={data.home}>Home ↗</a>}
-          {data.repo && <a href={data.repo}>Repo ↗</a>}
-          <a href={"https://snyk.io/advisor/npm-package/" + name}>Snyk ↗</a>
-          <a href={"https://socket.dev/npm/package/" + name}>Socket ↗</a>
-        </nav>
+        <PackageCredits
+          author={data.author}
+          authorHandle={data.authorHandle}
+          publisher={data.publisher}
+          service={data.service}
+          maintainers={data.maintainers}
+          {period}
+        />
+        {(data.firstPublished || data.published) && (
+          <p class="release-dates">
+            {data.firstPublished && (
+              <>
+                First{" "}
+                <time datetime={data.firstPublished}>
+                  {data.firstPublished.slice(0, 10)}
+                </time>
+              </>
+            )}
+            {data.published && (
+              <>
+                This{" "}
+                <time datetime={data.published}>
+                  {data.published.slice(0, 10)}
+                </time>
+              </>
+            )}
+          </p>
+        )}
+        <PackageResources {name} repo={data.repo} home={data.home} />
       </header>
       <div class="overview">
-        <section class="panel">
-          <h2>Downloads</h2>
-          <strong class="metric">
-            {history?.total?.toLocaleString("en-US") ?? "Unavailable"}
-          </strong>
-          {!history && <p>Download statistics are temporarily unavailable. <a href={detailUrl("package", name, period)}>Retry counts</a></p>}
-          {history?.total === null && <p>Some daily counts are missing for this period.</p>}
-          <Periods kind="package" {name} {period} />
-          {history && (
-            <Market
-              client:visible
-              {name}
-              names={[name]}
-              api={downloadsApi}
-              initial={history.series}
-              range={history.range}
-              {period}
-            />
-          )}
-          {history && period !== "last-day" && (
-            <>
-              <details class="data-table">
-                <summary>View {yearly ? "monthly" : "daily"} counts</summary>
-                <table>
-                  {yearly && (
-                    <caption>
-                      Downloads from {history.range.start} through{" "}
-                      {history.range.end}
-                    </caption>
-                  )}
-                  <thead>
-                    <tr>
-                      <th>{yearly ? "Month" : "Date"}</th>
-                      <th>Downloads</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((p) => (
-                      <tr>
-                        <td>
-                          {countLabel(p.start, period)}
-                          {yearly && isPartialMonth(p) && " (partial month)"}
-                        </td>
-                        <td>
-                          {p.downloads?.toLocaleString("en-US") ??
-                            "Unavailable"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </details>
-            </>
-          )}
-          {history && (yearly || period === "last-month") && (
-            <CsvLink
-              csv={packageCsv(rows, period)}
-              filename={name + "-" + period + "-" + history.range.end + ".csv"}
-              label="Download CSV"
-            />
-          )}
-          <CdnHits client:visible {name} {period} />
-        </section>
-        <Install client:load {name} />
+        <PackageMarket
+          client:load
+          {name}
+          {period}
+          {history}
+          api={downloadsApi}
+          cdnFirst={Astro.url.searchParams.get("source") === "jsdelivr"}
+        />
+        <Install client:load {name} bin={data.bin} />
       </div>
-      <section class="panel readme markdown-body" aria-label="Package README">
+      <section
+        id="readme"
+        class="panel readme markdown-body"
+        aria-label="Package README"
+      >
         {data.readme ? (
-          <Readme text={data.readme} repo={data.repo} directory={data.directory} />
+          <Readme
+            text={data.readme}
+            repo={data.repo}
+            directory={data.directory}
+          />
         ) : data.home ? (
           <a href={data.home}>Visit homepage</a>
         ) : (
           <p>No readme available</p>
         )}
       </section>
-      {data.branches.length > 0 && (
-        <Dependencies client:visible {name} {period} branches={data.branches} />
+      {graph && (
+        <ReleaseExplorer
+          client:visible
+          {name}
+          {period}
+          initial={graph}
+          count={data.index.length}
+          {unavailable}
+          initialPre={includePre}
+        />
       )}
     </>
   ) : (

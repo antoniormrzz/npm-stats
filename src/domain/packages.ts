@@ -1,3 +1,4 @@
+import type { TypeManifest } from "./type-evidence.ts";
 import {
   dependencyBranches,
   type ManifestDependencies,
@@ -59,20 +60,32 @@ export function hasReadme(text: unknown): text is string {
     !/^ERROR: No README data found!?$/i.test(text.trim())
   );
 }
-type Manifest = ManifestDependencies & {
-  author?: { name?: string } | string;
-  maintainers?: { name?: string }[];
-  readme?: string;
-  homepage?: string;
-  repository?: { url?: string; directory?: string } | string;
-  bugs?: { url?: string };
-  _npmUser?: { name?: string; trustedPublisher?: { id?: string } };
-};
+export type Manifest = ManifestDependencies &
+  TypeManifest & {
+    license?: unknown;
+    bin?: string | Record<string, string>;
+    author?: { name?: string; email?: string } | string;
+    maintainers?: { name?: string }[];
+    readme?: string;
+    homepage?: string;
+    repository?: { url?: string; directory?: string } | string;
+    bugs?: { url?: string };
+    _npmUser?: {
+      name?: string;
+      email?: string;
+      trustedPublisher?: { id?: string };
+    };
+  };
 export type Metadata = Manifest & {
+  time?: Record<string, string>;
   readmeFilename?: string;
   "dist-tags": Record<string, string>;
   versions: Record<string, Manifest>;
 };
+const validDate = (value?: string) =>
+  value && Number.isFinite(Date.parse(value)) ? value : undefined;
+export const avatarUrl = (name: string) =>
+  "https://api.dicebear.com/8.x/thumbs/png?seed=" + encodeURIComponent(name);
 export function packageInfo(metadata: Metadata) {
   const tags = metadata["dist-tags"];
   const version = tags.latest || tags.beta;
@@ -128,9 +141,32 @@ export function packageInfo(metadata: Metadata) {
       ? credit.split(/[<(]/, 1)[0].trim()
       : credit?.name;
   const service = user?.trustedPublisher?.id;
+  const { types, typings, main, type, exports, typesVersions } = manifest;
+  const dates = Object.keys(metadata.versions)
+    .map((v) => metadata.time?.[v])
+    .filter((d): d is string => !!d && Number.isFinite(Date.parse(d)))
+    .sort();
   return {
+    typeManifest: { types, typings, main, type, exports, typesVersions },
+    license: manifest.license,
+    firstPublished: validDate(metadata.time?.created) ?? dates[0],
+    published: validDate(metadata.time?.[version]),
+    bin: manifest.bin,
     version,
     author,
+    authorHandle:
+      user?.name &&
+      !service &&
+      maintainers.includes(user.name) &&
+      (author?.replace(/\s+/g, "").toLowerCase() === user.name.toLowerCase() ||
+        (user.email &&
+          user.email.toLowerCase() ===
+            (typeof credit === "string"
+              ? credit.match(/<([^>]+)>/)?.[1]
+              : credit?.email
+            )?.toLowerCase()))
+        ? user.name
+        : undefined,
     publisher: user?.name,
     service,
     maintainers,
@@ -142,7 +178,7 @@ export function packageInfo(metadata: Metadata) {
   };
 }
 
-export type Manager = "npm" | "yarn" | "pnpm";
+export type Manager = "npm" | "yarn" | "pnpm" | "bun" | "deno";
 export type Location = "dependency" | "devDependency" | "global";
 export function installCommand(
   name: string,
@@ -154,6 +190,25 @@ export function installCommand(
   const global = location === "global";
   const dev = location === "devDependency" && !remove;
   const scoped = workspace && !global;
+  if (manager === "bun")
+    return [
+      "bun",
+      remove ? "remove" : "add",
+      global ? "-g" : "",
+      dev ? "-d" : "",
+      name,
+    ]
+      .filter(Boolean)
+      .join(" ");
+  if (manager === "deno")
+    return [
+      "deno",
+      remove ? "remove" : "add",
+      dev ? "--dev" : "",
+      (remove ? "" : "npm:") + name,
+    ]
+      .filter(Boolean)
+      .join(" ");
   if (manager === "yarn") {
     return [
       "yarn",
@@ -175,4 +230,21 @@ export function installCommand(
   return [manager, verb, dev && "-D", global && "-g", name, scoped && filter]
     .filter(Boolean)
     .join(" ");
+}
+
+export function executables(name: string, bin: Manifest["bin"]) {
+  const unscoped = name.split("/").at(-1)!;
+  const entries =
+    typeof bin === "string" ? [[unscoped, bin]] : Object.entries(bin ?? {});
+  const valid = entries.filter(
+    ([key, path]) =>
+      /^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/.test(key) &&
+      typeof path === "string" &&
+      path,
+  );
+  const inferred =
+    new Set(valid.map(([, path]) => path)).size === 1
+      ? valid[0]?.[0]
+      : valid.find(([key]) => key === unscoped)?.[0];
+  return { names: valid.map(([key]) => key), inferred };
 }

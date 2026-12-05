@@ -1,20 +1,42 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { detailUrl, periods, periodOf, validName } from "../domain/packages";
+import { getPackageMetadata, Missing, normalizeQuery } from "../server/npm";
 let error = "";
 if (Astro.request.method === "POST") {
   const data = await Astro.request.formData();
-  const name = String(data.get("searchText") ?? "").trim();
+  const name = normalizeQuery(String(data.get("searchText") ?? ""));
   const kind = data.get("searchType");
-  const period = String(data.get("searchPeriod"));
+  const period = periodOf(String(data.get("searchPeriod")));
+  if (kind === "user" && validName(name, "user"))
+    return Astro.redirect(detailUrl("user", name, period), 303);
   if (
-    (kind === "package" || kind === "user") &&
-    validName(name, kind) &&
-    Object.hasOwn(periods, period)
-  )
-    return Astro.redirect(detailUrl(kind, name, periodOf(period)), 303);
-  error = "Enter a valid npm package or maintainer name.";
-  Astro.response.status = 400;
+    (kind === "package" || kind === "keywords") &&
+    name &&
+    name.length <= 214
+  ) {
+    try {
+      if (kind === "package" && validName(name, "package")) {
+        await getPackageMetadata(name);
+        return Astro.redirect(detailUrl("package", name, period), 303);
+      }
+    } catch (e) {
+      if (!(e instanceof Missing)) {
+        error =
+          "The registry is temporarily unavailable. Try your search again.";
+        Astro.response.status = 502;
+      }
+    }
+    if (!error)
+      return Astro.redirect(
+        "/search?" + new URLSearchParams({ q: name, period }),
+        303,
+      );
+  }
+  if (!error) {
+    error = "Enter a package, keywords, or a valid maintainer name.";
+    Astro.response.status = 400;
+  }
 }
 ---
 
@@ -46,8 +68,9 @@ if (Astro.request.method === "POST") {
       <label>
         Search by
         <select name="searchType">
+          <option value="package">Package or keywords</option>
+          <option value="keywords">Keywords only</option>
           <option value="user">Maintainer</option>
-          <option value="package">Package</option>
         </select>
       </label>
       <label>
@@ -57,7 +80,7 @@ if (Astro.request.method === "POST") {
           type="search"
           required
           autocomplete="off"
-          placeholder="Package or maintainer name"
+          placeholder="Package, keywords, or maintainer"
         />
       </label>
       <label>

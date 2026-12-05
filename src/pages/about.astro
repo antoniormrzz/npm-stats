@@ -1,6 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import { ArrowUpRightIcon, BanknotesIcon } from "@heroicons/react/24/outline";
+import { ArrowUpRightIcon, BanknotesIcon } from "@heroicons/react/20/solid";
 ---
 
 <Layout
@@ -22,19 +22,27 @@ import { ArrowUpRightIcon, BanknotesIcon } from "@heroicons/react/24/outline";
     </p>
     <h2>Reading the charts</h2>
     <p>
-      The rectangles show changes in download counts. The wicks are decorative.
-      npm reports daily totals. The percentage compares the latest 28 reported
-      days with the preceding 28 days. Each window includes four of every
-      weekday. Yearly charts compare complete calendar months. The month-to-date
-      count shows downloads through the latest reported day. On maintainer
-      pages, both windows use the same set of up to 50 measured packages.
+      The rectangles show changes in the selected metric. npm counts package
+      downloads. jsDelivr counts CDN requests for package files. The wicks are
+      decorative. npm reports daily totals. The percentage compares the latest
+      28 reported days with the preceding 28 days. Each window includes four of
+      every weekday. Yearly charts compare complete calendar months. The
+      month-to-date count shows downloads through the latest reported day. On
+      maintainer pages, both windows use the same set of up to 50 measured
+      packages.
     </p>
     <h2>Data requests</h2>
     <p>
-      Your browser contacts npm for chart history and jsDelivr when you open CDN
-      statistics. Maintainer avatars load from DiceBear using the public npm
-      username. Package READMEs can load images from their publishers’ hosts.
-      {import.meta.env.PROD && process.env.GOOGLE_ANALYTICS_ID && " This site also uses Google Analytics to measure visits."}
+      Your browser contacts npm for chart history and jsDelivr when you select
+      CDN statistics. The maintainer portraits come from{" "}
+      <a href="https://www.dicebear.com/styles/thumbs/">Thumbs by DiceBear</a>,
+      shared under{" "}
+      <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>. Each
+      npm handle seeds its own portrait. Package READMEs can load images from
+      their publishers’ hosts.
+      {import.meta.env.PROD &&
+        process.env.GOOGLE_ANALYTICS_ID &&
+        " This site also uses Google Analytics to measure visits."}
     </p>
     <p>
       Thanks to the npm developers (literally, THE npm dev team) who helped me

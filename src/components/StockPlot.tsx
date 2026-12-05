@@ -1,3 +1,4 @@
+import Counts from "./Counts";
 import { useState } from "react";
 import type { Period } from "../domain/packages";
 import {
@@ -15,13 +16,15 @@ export default function StockPlot({
   rows: allRows,
   period,
   name,
-  showCounts,
+  aggregate,
+  unit = "downloads",
   previous,
 }: {
   rows: Bucket[];
   period: Period;
   name: string;
-  showCounts: boolean;
+  aggregate: boolean;
+  unit?: string;
   previous?: number;
 }) {
   const rows = trendBuckets(allRows, period);
@@ -50,7 +53,7 @@ export default function StockPlot({
     " · " +
     (r.downloads === null
       ? "Unavailable"
-      : r.downloads.toLocaleString("en-US") + " downloads");
+      : r.downloads.toLocaleString("en-US") + " " + unit);
   return (
     <figure className="stock-plot">
       {canPlot ? (
@@ -64,7 +67,13 @@ export default function StockPlot({
             <svg
               viewBox="0 0 600 155"
               preserveAspectRatio="none"
-              aria-label={"Download changes for " + name}
+              aria-label={
+                (unit === "downloads"
+                  ? "Download changes"
+                  : "CDN hit changes") +
+                " for " +
+                name
+              }
               role="img"
               onPointerMove={(e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
@@ -147,7 +156,11 @@ export default function StockPlot({
               max={rows.length - 1}
               value={index}
               onChange={(e) => setActive(Number(e.target.value))}
-              aria-label="Inspect download count"
+              aria-label={
+                unit === "downloads"
+                  ? "Inspect download count"
+                  : "Inspect CDN hits"
+              }
               aria-valuetext={describe(row)}
             />
           </label>
@@ -156,7 +169,9 @@ export default function StockPlot({
         <p className="muted">
           {period === "last-year"
             ? "No complete monthly counts in this range."
-            : "Download history unavailable for this range."}
+            : unit === "downloads"
+              ? "Download history unavailable for this range."
+              : "CDN hit history unavailable for this range."}
         </p>
       )}
       {partial && (
@@ -167,36 +182,13 @@ export default function StockPlot({
           {describe(partial)}
         </p>
       )}
-      {showCounts && (
-        <details className="data-table">
-          <summary>View download counts</summary>
-          <table>
-            <thead>
-              <tr>
-                <th>From</th>
-                <th>Through</th>
-                <th>Downloads</th>
-              </tr>
-            </thead>
-            <tbody>
-              {allRows.map((r) => (
-                <tr key={r.start}>
-                  <td>{r.start}</td>
-                  <td>
-                    {r.end}
-                    {period === "last-year" &&
-                      isPartialMonth(r) &&
-                      " (partial month)"}
-                  </td>
-                  <td>
-                    {r.downloads?.toLocaleString("en-US") ?? "Unavailable"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </details>
-      )}
+      <Counts
+        rows={allRows}
+        period={period}
+        name={name}
+        unit={unit}
+        aggregate={aggregate}
+      />
     </figure>
   );
 }

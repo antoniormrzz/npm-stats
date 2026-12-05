@@ -1,0 +1,45 @@
+---
+import Avatar from "./Avatar.astro";
+import Maintainers from "./Maintainers.astro";
+import { detailUrl, validName, type Period } from "../domain/packages";
+interface Props {
+  author?: string;
+  authorHandle?: string;
+  publisher?: string;
+  service?: string;
+  maintainers: string[];
+  period: Period;
+}
+const { author, authorHandle, publisher, service, maintainers, period } =
+  Astro.props;
+const handle =
+  !service && publisher && validName(publisher, "user") ? publisher : undefined;
+const remaining = maintainers.filter((n) => n !== handle);
+const profile =
+  handle &&
+  (maintainers.includes(handle)
+    ? detailUrl("user", handle, period)
+    : "https://www.npmjs.com/~" + encodeURIComponent(handle));
+---
+
+{(author || publisher || remaining.length > 0) && (
+  <div class="byline credits">
+    {author && !authorHandle && <span>By {author}</span>}
+    {handle && profile && (
+      <span class="credit">
+        {author && !authorHandle ? "Publisher" : "By"}{" "}
+        <a class="identity-link" href={profile} title={"@" + handle}>
+          <Avatar name={handle} />
+          {authorHandle && author ? author : "@" + handle}
+        </a>
+      </span>
+    )}
+    {service && publisher && <span>Published via {publisher}</span>}
+    {publisher && !handle && !service && (
+      <span>
+        {author ? "Publisher" : "By"} {publisher}
+      </span>
+    )}
+    {remaining.length > 0 && <Maintainers names={remaining} {period} />}
+  </div>
+)}

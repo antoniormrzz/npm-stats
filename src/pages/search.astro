@@ -1,0 +1,58 @@
+---
+import Pagination from "../components/Pagination.astro";
+import Layout from "../layouts/Layout.astro";
+import { normalizeQuery, searchPackages } from "../server/npm";
+import { detailUrl, periodOf, pageOf } from "../domain/packages";
+const q = normalizeQuery(Astro.url.searchParams.get("q") || "");
+const period = periodOf(Astro.url.searchParams.get("period"));
+const page = pageOf(Astro.url.searchParams.get("page"));
+const url = (n: number) =>
+  "/search?" + new URLSearchParams({ q, period, page: String(n) });
+let result;
+if (q.length > 214 || !page) Astro.response.status = 400;
+else if (q)
+  try {
+    result = await searchPackages(q, page);
+  } catch {
+    Astro.response.status = 502;
+  }
+---
+
+<Layout
+  title={q ? q + " · Package search | npmstats" : "Package search | npmstats"}
+  canonical={q ? url(page) : "/search"}
+>
+  <h1>Package search</h1>
+  <form class="inline-form" action="/search">
+    <label>
+      Keywords
+      <input name="q" type="search" value={q} maxlength="214" required />
+    </label>
+    <input type="hidden" name="period" value={period} />
+    <button>Search</button>
+  </form>
+  {result ? (
+    <>
+      <p>
+        {result.total.toLocaleString("en-US")} results for <strong>{q}</strong>
+      </p>
+      <ul class="search-results">
+        {result.packages.map((p) => (
+          <li>
+            <a href={detailUrl("package", p.name, period)}>{p.name}</a>
+            {p.description && <p>{p.description}</p>}
+          </li>
+        ))}
+      </ul>
+      <Pagination {page} pages={Math.ceil(result.total / 20)} {url} />
+    </>
+  ) : (
+    (Astro.response.status ?? 200) >= 400 && (
+      <p>
+        {Astro.response.status === 502
+          ? "Search is temporarily unavailable. Submit the search again."
+          : "Enter a search term and a valid page."}
+      </p>
+    )
+  )}
+</Layout>

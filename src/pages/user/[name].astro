@@ -1,4 +1,7 @@
 ---
+import { listingOrder, orderListings, sortModes } from "../../domain/listings";
+import Pagination from "../../components/Pagination.astro";
+import { avatarUrl } from "../../domain/packages";
 import Ranking from "../../components/Ranking.astro";
 import CsvLink from "../../components/CsvLink.astro";
 import Market from "../../components/Market";
@@ -28,19 +31,13 @@ try {
 const stats = data?.stats;
 const measured = new Map(stats?.ranked.map((r) => [r.name, r.downloads]));
 const top = stats?.ranked.slice(0, 50) ?? [];
-const sorted =
-  Astro.url.searchParams.get("sort") === "downloads" && Boolean(top.length);
-const sortQuery = sorted ? "&sort=downloads" : "";
-const packages =
-  sorted && stats && data
-    ? pageItems(
-        [
-          ...stats.ranked.map((r) => r.name),
-          ...data.names.filter((n) => !measured.has(n)),
-        ],
-        page,
-      )
-    : (data?.packages ?? []);
+const sort = listingOrder(Astro.url.searchParams.get("sort"));
+const sorted = sort === "downloads";
+const sortQuery = sort === "recent" ? "" : "&sort=" + sort;
+const packages = pageItems(
+  orderListings(data?.entries ?? [], sort, measured),
+  page,
+);
 const title = data
   ? "User " + name + "'s npm Packages & Download Stats | npm stats info"
   : "User unavailable | npmstats";
@@ -56,18 +53,13 @@ const description =
       <header class="identity maintainer">
         <img
           class="avatar"
-          src={
-            "https://api.dicebear.com/8.x/thumbs/png?seed=" +
-            encodeURIComponent(name)
-          }
+          src={avatarUrl(name)}
           alt=""
           width="72"
           height="72"
         />
         <div class="identity-text">
-          <span class="caption">npm maintainer</span>
           <h1>@{name}</h1>
-          <a href={"https://www.npmjs.com/~" + name}>npm profile ↗</a>
         </div>
       </header>
       <section class="panel">
@@ -78,7 +70,7 @@ const description =
               {stats?.ranked.length ? stats.total.toLocaleString("en-US") : "—"}
             </strong>
           </div>
-          <Periods kind="user" {name} {period} {page} sorted={sorted} />
+          <Periods kind="user" {name} {period} {page} sort={sort} />
         </div>
         <p class="muted">
           {stats ? (
@@ -119,31 +111,49 @@ const description =
       </section>
       {sorted && stats && <Ranking rows={top} total={stats.total} {period} />}
       <section class="listing">
-        <h2>
-          Packages <span class="count">{data.count}</span>
-        </h2>
-        {top.length > 0 && (
-          <nav class="periods" aria-label="Package order">
-            <a
-              href={detailUrl("user", name, period)}
-              aria-current={!sorted ? "page" : undefined}
-            >
-              Registry order
-            </a>
-            <a
-              href={detailUrl("user", name, period) + "&sort=downloads"}
-              aria-current={sorted ? "page" : undefined}
-            >
-              Most downloaded
-            </a>
-          </nav>
-        )}
+        <div class="packages-heading">
+          <h2>
+            Packages <span class="count">{data.count}</span>
+          </h2>
+          <a
+            class="icon-action npm-profile"
+            href={"https://www.npmjs.com/~" + encodeURIComponent(name)}
+            aria-label={"npm profile for @" + name}
+            title="npm profile"
+          >
+            <i class="npm-mini" aria-hidden="true" />
+          </a>
+        </div>
+        <form class="inline-form" action={Astro.url.pathname}>
+          <input type="hidden" name="period" value={period} />
+          <label>
+            Package order
+            <select name="sort" data-auto-sort>
+              {Object.entries(sortModes).map(([key, label]) => (
+                <option value={key} selected={sort === key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <noscript>
+            <button>Sort packages</button>
+          </noscript>
+        </form>
         <ul>
-          {packages.map((pkg) => (
+          {packages.map(({ name: pkg, date, version }) => (
             <li class="panel">
               <h3>
                 <a href={detailUrl("package", pkg, period)}>{pkg}</a>
               </h3>
+              {(version || date) && (
+                <p class="muted">
+                  {version}{" "}
+                  {date && Number.isFinite(Date.parse(date)) && (
+                    <time datetime={date}>· {date.slice(0, 10)}</time>
+                  )}
+                </p>
+              )}
               {measured.has(pkg) ? (
                 <p>
                   Total downloads:{" "}
@@ -163,25 +173,21 @@ const description =
           ))}
         </ul>
       </section>
-      <nav class="pagination" aria-label="Pagination">
-        {page > 1 ? (
-          <a href={detailUrl("user", name, period, page - 1) + sortQuery}>
-            ← Previous
-          </a>
-        ) : (
-          <span>← Previous</span>
-        )}{" "}
-        Page {page} of {data.pages}{" "}
-        {page < data.pages ? (
-          <a href={detailUrl("user", name, period, page + 1) + sortQuery}>
-            Next →
-          </a>
-        ) : (
-          <span>Next →</span>
-        )}
-      </nav>
+      <Pagination
+        {page}
+        pages={data.pages}
+        url={(p) => detailUrl("user", name, period, p) + sortQuery}
+      />
     </>
   ) : (
     <Failure kind="User" status={Astro.response.status ?? 502} />
   )}
 </Layout>
+
+<script>
+  document
+    .querySelector<HTMLSelectElement>("[data-auto-sort]")
+    ?.addEventListener("change", (e) =>
+      (e.currentTarget as HTMLSelectElement).form?.requestSubmit(),
+    );
+</script>
