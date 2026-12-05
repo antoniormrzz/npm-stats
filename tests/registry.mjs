@@ -103,6 +103,10 @@ const server = createServer(async (req, res) => {
       maintainers: [{ name: "sy-records" }],
       readme: "# docsify-cli",
     });
+  if (path === "/postcss/8.5.34")
+    return send({
+      author: { name: "Andrey Sitnik", email: "author@example.org" },
+    });
   if (path === "/portrait-demo")
     return send({
       "dist-tags": { latest: "1.0.0" },
@@ -195,6 +199,25 @@ const server = createServer(async (req, res) => {
       });
     }
     const user = term.slice("maintainer:".length);
+    if (user === "ai" || user === "co-maintainer") {
+      const maintainers = [
+        { username: "ai", email: "author@example.org" },
+        { username: "co-maintainer", email: "other@example.org" },
+      ];
+      return send({
+        total: 2,
+        objects: [
+          {
+            package: { name: "other", version: "2.0.0", maintainers },
+            downloads: { monthly: 10 },
+          },
+          {
+            package: { name: "postcss", version: "8.5.34", maintainers },
+            downloads: { monthly: 500 },
+          },
+        ],
+      });
+    }
     if (user === "tier-demo")
       return send({
         total: 2,

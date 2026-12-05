@@ -1,5 +1,5 @@
 import { monthlyPortfolio } from "../domain/reach";
-import type { Listing } from "../domain/listings";
+import { maintainerCredit, type Listing } from "../domain/listings";
 import {
   releaseCatalog,
   prerelease,
@@ -17,6 +17,7 @@ import {
   hasReadme,
   packageInfo,
   pageItems,
+  validName,
   type Metadata,
   type Manifest,
   type Period,
@@ -158,7 +159,10 @@ export async function getPackage(name: string, period: Period) {
 
 type SearchResult = {
   total: number;
-  objects: { package: Listing; downloads?: { monthly?: number } }[];
+  objects: {
+    package: Listing & { maintainers?: { username: string; email?: string }[] };
+    downloads?: { monthly?: number };
+  }[];
 };
 const listings = createCache<Awaited<ReturnType<typeof listPackages>>>();
 type Snapshot = { ranked: Ranked[]; range?: Window; total: number };
@@ -178,10 +182,28 @@ async function listPackages(name: string) {
   const first = await search(0);
   const entries = new Map<string, Listing>();
   const monthly = new Map<string, number | undefined>();
+  let creditSource:
+    | { pkg: string; version: string; email: string; downloads: number }
+    | undefined;
   function collect(result: SearchResult) {
     for (const { package: p, downloads } of result.objects) {
       entries.set(p.name, { name: p.name, date: p.date, version: p.version });
       monthly.set(p.name, downloads?.monthly);
+      const score = downloads?.monthly ?? 0;
+      if (
+        p.version &&
+        (!creditSource || score > creditSource.downloads) &&
+        validName(p.name, "package")
+      ) {
+        const account = p.maintainers?.find((m) => m.username === name);
+        if (typeof account?.email === "string" && account.email.trim())
+          creditSource = {
+            pkg: p.name,
+            version: p.version,
+            email: account.email,
+            downloads: score,
+          };
+      }
     }
   }
   collect(first);
@@ -190,6 +212,7 @@ async function listPackages(name: string) {
   return {
     entries: [...entries.values()],
     monthlyDownloads: monthlyPortfolio(monthly, first.total),
+    creditSource,
   };
 }
 // Give a failed group one retry inside the original request deadline.
@@ -314,9 +337,36 @@ async function snapshot(
   };
 }
 
-export async function getUser(name: string, period: Period, page: number) {
+// One pinned manifest can supply a credit for multiple readers and periods.
+const releaseAuthors = createCache<Manifest["author"] | null>({
+  ttl: (value) => (value === null ? 60_000 : 86_400_000),
+});
+async function displayName(
+  handle: string,
+  source: Awaited<ReturnType<typeof listPackages>>["creditSource"],
+) {
+  if (!source) return;
+  const url =
+    registry +
+    "/" +
+    encodeURIComponent(source.pkg) +
+    "/" +
+    encodeURIComponent(source.version);
+  const author = await releaseAuthors(url, () =>
+    json<Manifest>(url, 1200)
+      .then((manifest) => manifest.author)
+      .catch(() => null),
+  );
+  return maintainerCredit(handle, source.email, author ?? undefined);
+}
+export async function getUser(
+  name: string,
+  period: Period,
+  page: number,
+  { includeDisplayName = false } = {},
+) {
   if (!page) throw new Missing();
-  const { entries, monthlyDownloads } = await listings(name, () =>
+  const { entries, monthlyDownloads, creditSource } = await listings(name, () =>
     listPackages(name),
   );
   const names = entries.map((e) => e.name);
@@ -325,14 +375,18 @@ export async function getUser(name: string, period: Period, page: number) {
   const eligible = names.filter((n) => !n.startsWith("@"));
   // A changed package listing invalidates the snapshot independently of its TTL.
   const key = JSON.stringify([name, period, eligible]);
-  const stats = await counts(key, () => snapshot(key, eligible, period)).catch(
-    () => undefined,
-  );
+  const [stats, credit] = await Promise.all([
+    counts(key, () => snapshot(key, eligible, period)).catch(() => undefined),
+    includeDisplayName
+      ? displayName(name, creditSource).catch(() => undefined)
+      : undefined,
+  ]);
   return {
     packages,
     entries,
     names,
     monthlyDownloads,
+    displayName: credit,
     count: names.length,
     pages: Math.ceil(names.length / 10),
     stats,

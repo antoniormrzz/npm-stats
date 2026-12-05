@@ -415,6 +415,23 @@ test("the profile header links the handle to npm and the rank to its guide", asy
   await expect(page.locator(".tier-key li")).toHaveCount(7);
 });
 
+test("a matched maintainer credit appears under the handle and is shared across periods", async ({page, request}) => {
+  for (const period of ["last-month", "last-day"]) {
+    await page.goto("/user/ai?period=" + period);
+    const name = page.locator(".maintainer-name");
+    await expect(name).toHaveText("Andrey Sitnik");
+    const heading = (await page.locator(".maintainer h1").boundingBox())!;
+    const subtitle = (await name.boundingBox())!;
+    expect(subtitle.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+    expect(Math.abs(subtitle.x - heading.x)).toBeLessThan(1);
+  }
+  await page.goto("/user/co-maintainer");
+  await expect(page.locator(".maintainer-name")).toHaveCount(0);
+  const log = await (await request.get("http://127.0.0.1:4391/requests")).json();
+  expect(log["/postcss/8.5.34"]).toBe(1);
+  expect(log["/other/2.0.0"]).toBeUndefined();
+});
+
 test("the docsify CLI byline is short plain text and its npx command is visible", async ({
   page,
   request,

@@ -26,7 +26,7 @@ const page = pageOf(Astro.url.searchParams.get("page"));
 let data;
 try {
   if (!name) throw new Missing();
-  data = await getUser(name, period, page);
+  data = await getUser(name, period, page, { includeDisplayName: true });
 } catch (error) {
   Astro.response.status = error instanceof Missing ? 404 : 502;
 }
@@ -80,23 +80,28 @@ const description =
           width="72"
           height="72"
         />
-        <h1>
-          <a
-            class="profile-handle"
-            href={"https://www.npmjs.com/~" + encodeURIComponent(name)}
-            aria-label={"@" + name + " on npm"}
-          >
-            <span class="handle-prefix">@</span>
-            {name}
-          </a>
-        </h1>
-        <a
-          class="reach-badge"
-          href="/about#maintainer-tiers"
-          aria-label={tier.label + " — about maintainer tiers"}
-        >
-          <ReachShield tier={tier.id} />
-        </a>
+        <div class="maintainer-caption">
+          <div class="maintainer-heading">
+            <h1>
+              <a
+                class="profile-handle"
+                href={"https://www.npmjs.com/~" + encodeURIComponent(name)}
+                aria-label={"@" + name + " on npm"}
+              >
+                <span class="handle-prefix">@</span>
+                {name}
+              </a>
+            </h1>
+            <a
+              class="reach-badge"
+              href="/about#maintainer-tiers"
+              aria-label={tier.label + " — about maintainer tiers"}
+            >
+              <ReachShield tier={tier.id} />
+            </a>
+          </div>
+          {data.displayName && <p class="maintainer-name">{data.displayName}</p>}
+        </div>
       </header>
       <section class="panel">
         <div class="summary">

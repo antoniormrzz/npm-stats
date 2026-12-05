@@ -36,3 +36,35 @@ export function orderListings(
     );
   return entries;
 }
+
+type RegistryAuthor = { name?: string; email?: string } | string;
+
+export function maintainerCredit(
+  handle: string,
+  accountEmail: string,
+  author?: RegistryAuthor,
+) {
+  const person =
+    typeof author === "string"
+      ? /^([^<(]+)<([^<>]+)>(?:\s*\([^)]*\))?\s*$/.exec(author)
+      : undefined;
+  const name = (
+    typeof author === "string" ? person?.[1] : author?.name
+  )?.trim();
+  const email = (
+    typeof author === "string" ? person?.[2] : author?.email
+  )?.trim();
+  if (
+    !name ||
+    !email ||
+    email.toLowerCase() !== accountEmail.trim().toLowerCase()
+  )
+    return;
+  if (
+    name.replace(/^@/, "").toLowerCase() === handle.toLowerCase() ||
+    name.length > 120 ||
+    /https?:\/\/|@.+\.|[<>\p{Cc}]/u.test(name)
+  )
+    return;
+  return name;
+}

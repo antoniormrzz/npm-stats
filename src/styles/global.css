@@ -471,14 +471,27 @@ td {
 }
 .maintainer {
   display: grid;
-  grid-template-columns: auto minmax(0, max-content) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   justify-content: start;
   align-items: start;
   column-gap: 0.2em;
   font-size: clamp(1.6rem, 4vw, 2.875rem);
   --identity-height: 1.2em;
 }
+.maintainer-heading {
+  display: flex;
+  align-items: start;
+  gap: 0.2em;
+}
+.maintainer-name {
+  margin: 0.24rem 0 0;
+  color: var(--muted);
+  font-size: 0.94rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
 .maintainer h1 {
+  min-width: 0;
   margin: 0;
   font-size: inherit;
   line-height: 1.2;
