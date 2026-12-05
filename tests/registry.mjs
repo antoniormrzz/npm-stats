@@ -108,6 +108,7 @@ const server = createServer(async (req, res) => {
       "dist-tags": { latest: "1.0.0" },
       versions: {
         "1.0.0": {
+          funding: "https://github.com/sponsors/example",
           author: { name: "A. Publisher", email: "same@example.org" },
           _npmUser: { name: "first", email: "same@example.org" },
           license: "MIT",

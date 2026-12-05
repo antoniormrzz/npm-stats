@@ -1,3 +1,6 @@
+.comparison-title + .panel {
+  margin-block-start: 1rem;
+}
 .panel.comparison-form {
   display: grid;
   grid-template-columns: minmax(12rem, 1fr) minmax(12rem, 0.8fr);

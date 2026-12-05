@@ -924,7 +924,7 @@ dialog.counts-dialog {
   }
 }
 .icon-action,
-.resource-links a,
+.resource-links :is(a, .funding-trigger),
 .action-chip,
 .page-nav,
 .page-nav form,
@@ -939,7 +939,7 @@ dialog.counts-dialog {
   justify-content: center;
 }
 .icon-action,
-.resource-links a,
+.resource-links :is(a, .funding-trigger),
 .action-chip {
   border: 1px solid var(--line);
   border-radius: 0.5rem;
@@ -948,7 +948,7 @@ dialog.counts-dialog {
   text-decoration: none;
 }
 .icon-action,
-.resource-links a {
+.resource-links :is(a, .funding-trigger) {
   width: 38px;
   min-height: 38px;
   padding: 0.45rem;
@@ -961,7 +961,7 @@ dialog.counts-dialog {
   height: 1.08rem;
   flex: none;
 }
-.resource-links a {
+.resource-links :is(a, .funding-trigger) {
   height: 38px;
   padding: 0;
 }
@@ -985,7 +985,7 @@ dialog.counts-dialog {
   height: 26px;
 }
 
-.resource-links a:hover,
+.resource-links :is(a, .funding-trigger):hover,
 .action-chip:hover,
 .icon-action:hover {
   background: var(--raised);
@@ -1607,15 +1607,11 @@ html:has(.registry-dialog[open]) {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
-.funding-menu > button {
+.funding-trigger {
   anchor-name: --fund-package;
-  background: var(--paper);
-  color: var(--highlight);
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  width: 38px;
-  height: 38px;
-  padding: 0;
+}
+.funding-coin {
+  color: #f2c75c;
 }
 #funding-options {
   background: var(--raised);

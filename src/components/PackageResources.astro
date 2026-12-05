@@ -1,5 +1,5 @@
 ---
-import { HeartIcon, HomeIcon } from "@heroicons/react/20/solid";
+import { CurrencyDollarIcon, HomeIcon } from "@heroicons/react/20/solid";
 interface Props {
   name: string;
   funding: { href: string; label: string }[];
@@ -47,18 +47,19 @@ const links = [
       aria-label="Fund this package"
       title="Fund this package"
     >
-      <HeartIcon />
+      <CurrencyDollarIcon className="funding-coin" aria-hidden="true" />
     </a>
   )}
   {funding.length > 1 && (
-    <div class="funding-menu">
+    <>
       <button
         type="button"
+        class="funding-trigger"
         popovertarget="funding-options"
         title="Fund this package"
         aria-label="Fund this package"
       >
-        <HeartIcon />
+        <CurrencyDollarIcon className="funding-coin" aria-hidden="true" />
       </button>
       <div
         id="funding-options"
@@ -70,6 +71,6 @@ const links = [
           <a href={href}>{label}</a>
         ))}
       </div>
-    </div>
+    </>
   )}
 </nav>

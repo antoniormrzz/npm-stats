@@ -299,3 +299,31 @@ test("row errors follow their package when a row is removed and clear as it is e
   await page.getByRole("button", { name: "Compare", exact: true }).click();
   await expect(page.locator(".compare-key a")).toHaveCount(2);
 });
+
+test("the comparison heading clears the first card in each view", async ({
+  page,
+}) => {
+  for (const query of ["", "?a=demo&b=gap", "?a=demo&b=absent"]) {
+    await page.goto("/compare" + query);
+    const heading = await page
+      .getByRole("heading", { name: "Compare packages" })
+      .boundingBox();
+    const card = await page.locator("main .panel").first().boundingBox();
+    expect(card!.y - (heading!.y + heading!.height)).toBeGreaterThanOrEqual(16);
+  }
+});
+
+test("direct funding and funding choices use the same yellow coin and dimensions", async ({
+  page,
+}) => {
+  for (const [pkg, role] of [
+    ["portrait-demo", "link"],
+    ["docsify-cli", "button"],
+  ] as const) {
+    await page.goto("/package/" + pkg);
+    const fund = page.getByRole(role, { name: "Fund this package" });
+    await expect(fund).toBeVisible();
+    expect(await fund.boundingBox()).toMatchObject({ width: 38, height: 38 });
+    await expect(fund.locator("svg")).toHaveCSS("color", "rgb(242, 199, 92)");
+  }
+});

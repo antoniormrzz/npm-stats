@@ -86,7 +86,7 @@ const label = (n: number) =>
   }
   canonical={Astro.url.pathname + Astro.url.search}
 >
-  <h1>Compare packages</h1>
+  <h1 class="comparison-title">Compare packages</h1>
   {hasErrors && <ComparisonForm {names} {errors} {period} {growth} />}
   {result && (
     <section class="panel comparison">
