@@ -1,9 +1,9 @@
+import { retryAfterTime } from "../domain/retry";
 import { createCache } from "./cache";
 import {
   hasReadme,
   packageInfo,
   pageItems,
-  type Download,
   type Metadata,
   type Period,
 } from "../domain/packages";
@@ -11,6 +11,8 @@ import {
 import {
   batches,
   rankDownloads,
+  normalizeHistory,
+  validWindow,
   type Point,
   type Ranked,
   type Window,
@@ -21,21 +23,25 @@ export const downloadsApi =
   process.env.NPMSTATS_DOWNLOADS || "https://api.npmjs.org";
 export class Missing extends Error {}
 const retryAfter = new Map<string, number>();
-async function json<T>(url: string): Promise<T> {
+const timeoutMs = Number(process.env.NPMSTATS_TIMEOUT_MS) || 15_000;
+class TemporaryFailure extends Error {}
+async function json<T>(url: string, timeout = timeoutMs): Promise<T> {
   const origin = new URL(url).origin;
   if ((retryAfter.get(origin) ?? 0) > Date.now())
     throw new Error("Upstream rate limit");
-  const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
-  if (response.status === 429) {
-    const raw = response.headers.get("retry-after") ?? "30";
+  const response = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+  if (
+    response.status === 429 ||
+    (response.status === 503 && response.headers.has("Retry-After"))
+  ) {
     retryAfter.set(
       origin,
-      /^\d+$/.test(raw)
-        ? Date.now() + Number(raw) * 1000
-        : Date.parse(raw) || Date.now() + 30000,
+      retryAfterTime(response.headers.get("Retry-After"), Date.now()),
     );
   }
   if (response.status === 404) throw new Missing();
+  if (response.status >= 500)
+    throw new TemporaryFailure("npm returned " + response.status);
   if (!response.ok) throw new Error("npm returned " + response.status);
   return response.json() as Promise<T>;
 }
@@ -64,9 +70,10 @@ async function publishedReadme(name: string, version: string, filename = "") {
     // The published file is optional. Registry metadata still renders on a CDN outage.
   }
 }
-const metadata = createCache<ReturnType<typeof packageInfo>>();
-type History = { downloads: Download[]; start?: string; end?: string };
-const ranges = createCache<History>();
+const metadata = createCache<ReturnType<typeof packageInfo>>({
+  invalidateOn: (error) => error instanceof Missing,
+});
+const ranges = createCache<ReturnType<typeof normalizeHistory>>();
 export async function getPackage(name: string, period: Period) {
   const key = encodeURIComponent(name);
   const rangeUrl = downloadsApi + "/downloads/range/" + period + "/" + key;
@@ -82,12 +89,11 @@ export async function getPackage(name: string, period: Period) {
         );
       return info;
     }),
-    ranges(rangeUrl, async () => json<History>(rangeUrl)),
+    ranges(rangeUrl, async () =>
+      normalizeHistory(await json(rangeUrl), period),
+    ).catch(() => undefined),
   ]);
-  const series = history.downloads;
-  const start = history.start ?? series[0]?.day,
-    end = history.end ?? series.at(-1)?.day;
-  return { ...info, series, range: start && end ? { start, end } : undefined };
+  return { ...info, history };
 }
 
 type SearchResult = { total: number; objects: { package: { name: string } }[] };
@@ -114,6 +120,23 @@ async function listPackages(name: string) {
   }
   return [...new Set(names)];
 }
+// Give a failed group one retry inside the original request deadline.
+async function pointGroup(url: string) {
+  type Result = Point | Record<string, Point | null>;
+  const deadline = Date.now() + timeoutMs;
+  try {
+    return await json<Result>(url);
+  } catch (error) {
+    const remaining = deadline - Date.now();
+    if (
+      !(error instanceof TemporaryFailure || error instanceof TypeError) ||
+      remaining <= 0
+    )
+      throw error;
+    return json<Result>(url, remaining);
+  }
+}
+
 async function snapshot(names: string[], period: Period): Promise<Snapshot> {
   const ranked: Ranked[] = [];
   let range: Window | undefined;
@@ -124,7 +147,7 @@ async function snapshot(names: string[], period: Period): Promise<Snapshot> {
       groups.slice(i, i + 2).map(async (group) => {
         let payload: Point | Record<string, Point | null>;
         try {
-          payload = await json(
+          payload = await pointGroup(
             downloadsApi +
               "/downloads/point/" +
               period +
@@ -145,9 +168,7 @@ async function snapshot(names: string[], period: Period): Promise<Snapshot> {
             !row ||
             !Number.isSafeInteger(row.downloads) ||
             row.downloads < 0 ||
-            !/^\d{4}-\d\d-\d\d$/.test(row.start) ||
-            !/^\d{4}-\d\d-\d\d$/.test(row.end) ||
-            row.end < row.start
+            !validWindow(row.start, row.end, period)
           )
             throw Error("Invalid npm point response");
           if (range && (range.start !== row.start || range.end !== row.end))

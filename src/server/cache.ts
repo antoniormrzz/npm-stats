@@ -1,25 +1,57 @@
-// Cache only completed values. Concurrent cold reads and stale refreshes share one request.
-export function createCache<T>(ttl = 600_000, capacity = 256, now = Date.now) {
-  const values = new Map<string, { value: T; expires: number }>();
+// Share cold reads and refreshes. Only completed values qualify for stale service.
+type CacheOptions = {
+  ttl?: number;
+  capacity?: number;
+  now?: () => number;
+  staleFor?: number;
+  retryDelay?: number;
+  invalidateOn?: (error: unknown) => boolean;
+};
+
+export function createCache<T>({
+  ttl = 600_000,
+  capacity = 256,
+  now = Date.now,
+  staleFor = 3_600_000,
+  retryDelay = 30_000,
+  invalidateOn,
+}: CacheOptions = {}) {
+  type Entry = { value: T; expires: number; retryAt: number; error?: unknown };
+  const values = new Map<string, Entry>();
   const pending = new Map<string, Promise<T>>();
   return async (key: string, load: () => Promise<T>): Promise<T> => {
     const entry = values.get(key);
-    if (entry && entry.expires > now()) return entry.value;
+    const time = now();
+    if (entry && time < entry.expires) return entry.value;
+    const stale = entry && time < entry.expires + staleFor;
+    if (entry && time < entry.retryAt) {
+      if (stale) return entry.value;
+      throw entry.error;
+    }
+
     let request = pending.get(key);
     if (!request) {
       request = Promise.resolve()
         .then(load)
         .then((value) => {
           values.delete(key);
-          values.set(key, { value, expires: now() + ttl });
+          values.set(key, { value, expires: now() + ttl, retryAt: 0 });
           if (values.size > capacity)
             values.delete(values.keys().next().value!);
           return value;
         })
+        .catch((error: unknown) => {
+          if (invalidateOn?.(error)) values.delete(key);
+          else if (entry) {
+            entry.retryAt = now() + retryDelay;
+            entry.error = error;
+          }
+          throw error;
+        })
         .finally(() => pending.delete(key));
       pending.set(key, request);
     }
-    if (entry) {
+    if (stale) {
       void request.catch(() => {});
       return entry.value;
     }

@@ -4,15 +4,12 @@ import { detailUrl } from "../domain/packages";
 export const prerender = true;
 export function GET() {
   const site = "https://www.npmstats.info";
-  const modified = new Date().toISOString();
   function entry(path: string, priority: number, frequency = "monthly") {
     return (
       "<url><loc>" +
       site +
       path +
-      "</loc><lastmod>" +
-      modified +
-      "</lastmod><changefreq>" +
+      "</loc><changefreq>" +
       frequency +
       "</changefreq><priority>" +
       priority +

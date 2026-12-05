@@ -5,6 +5,76 @@ export type Ranked = { name: string; downloads: number };
 export type Point = Window & { downloads: number };
 export type Bucket = Window & { downloads: number | null };
 
+const periodDays: Record<Period, number> = {
+  "last-day": 1,
+  "last-week": 7,
+  "last-month": 31,
+  "last-year": 366,
+};
+function isUtcDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))
+    return false;
+  const ms = Date.parse(value);
+  return (
+    Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value
+  );
+}
+
+export function validWindow(start: unknown, end: unknown, period: Period) {
+  return (
+    isUtcDate(start) &&
+    isUtcDate(end) &&
+    start <= end &&
+    Date.parse(end) - Date.parse(start) < periodDays[period] * 86_400_000
+  );
+}
+
+export function normalizeHistory(payload: unknown, period: Period) {
+  if (
+    !payload ||
+    typeof payload !== "object" ||
+    !("start" in payload) ||
+    !("end" in payload) ||
+    !("downloads" in payload) ||
+    !Array.isArray(payload.downloads)
+  )
+    throw Error("Missing download range");
+  const { start, end } = payload;
+  if (
+    typeof start !== "string" ||
+    typeof end !== "string" ||
+    !validWindow(start, end, period)
+  )
+    throw Error("Invalid download range");
+
+  const counts = new Map<string, number>();
+  for (const row of payload.downloads) {
+    if (
+      !row ||
+      !isUtcDate(row.day) ||
+      row.day < start ||
+      row.day > end ||
+      !Number.isSafeInteger(row.downloads) ||
+      row.downloads < 0
+    )
+      throw Error("Invalid daily count");
+    if (counts.has(row.day) && counts.get(row.day) !== row.downloads)
+      throw Error("Conflicting daily counts");
+    counts.set(row.day, row.downloads);
+  }
+  const series = [...counts.keys()]
+    .sort()
+    .map((day) => ({ day, downloads: counts.get(day)! }));
+  const dayCount = 1 + (Date.parse(end) - Date.parse(start)) / 86_400_000;
+  const sum = series.reduce((n, row) => n + row.downloads, 0);
+  if (!Number.isSafeInteger(sum)) throw Error("Invalid download total");
+  return {
+    series,
+    range: { start, end },
+    total: series.length === dayCount ? sum : null,
+  };
+}
+
 export function shiftDate(date: string, days: number) {
   const utc = new Date(date + "T00:00:00Z");
   utc.setUTCDate(utc.getUTCDate() + days);
@@ -89,6 +159,7 @@ export function buckets(
           ? null
           : last.downloads + value;
     } else rows.push({ start: day, end: day, downloads: value });
+    if (day === range.end) break;
   }
   return rows;
 }

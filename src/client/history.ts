@@ -1,3 +1,4 @@
+import { retryAfterTime } from "../domain/retry";
 import {
   aggregateDays,
   batches,
@@ -19,12 +20,9 @@ async function fetchJson(url: string, signal: AbortSignal): Promise<unknown> {
   try {
     const response = await fetch(url, { signal: controller.signal });
     if (response.status === 429) {
-      const raw = response.headers.get("Retry-After") ?? "30";
       cooldown.set(
         host,
-        /^\d+$/.test(raw)
-          ? Date.now() + Number(raw) * 1000
-          : Date.parse(raw) || Date.now() + 30000,
+        retryAfterTime(response.headers.get("Retry-After"), Date.now()),
       );
     }
     if (!response.ok) throw Error("Provider returned " + response.status);

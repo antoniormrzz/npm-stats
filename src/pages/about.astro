@@ -29,6 +29,13 @@ import { ArrowUpRightIcon, BanknotesIcon } from "@heroicons/react/24/outline";
       count shows downloads through the latest reported day. On maintainer
       pages, both windows use the same set of up to 50 measured packages.
     </p>
+    <h2>Data requests</h2>
+    <p>
+      Your browser contacts npm for chart history and jsDelivr when you open CDN
+      statistics. Maintainer avatars load from DiceBear using the public npm
+      username. Package READMEs can load images from their publishers’ hosts.
+      {import.meta.env.PROD && process.env.GOOGLE_ANALYTICS_ID && " This site also uses Google Analytics to measure visits."}
+    </p>
     <p>
       Thanks to the npm developers (literally, THE npm dev team) who helped me
       on Twitter when I started the project.

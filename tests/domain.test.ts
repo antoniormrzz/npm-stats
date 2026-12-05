@@ -7,9 +7,6 @@ import {
   periods,
   pageOf,
   pageItems,
-  groupsOf,
-  pointTotal,
-  downloadTotal,
   packageInfo,
   installCommand,
 } from "../src/domain/packages.ts";
@@ -37,12 +34,6 @@ test("published links round trip once for all four periods", () => {
     ),
     [10],
   );
-  assert.deepEqual(groupsOf([1, 2, 3], 2), [[1, 2], [3]]);
-});
-test("aggregate single, bulk and missing download entries", () => {
-  assert.equal(pointTotal({ downloads: 42 }), 42);
-  assert.equal(pointTotal({ one: { downloads: 2 }, two: null }), 2);
-  assert.equal(downloadTotal([{ day: "2026-01-01", downloads: 3 }]), 3);
 });
 test("README sources follow registry, version, and other tags in order", () => {
   const metadata = {
@@ -104,7 +95,7 @@ test("copyable commands preserve each manager’s flags and argument ordering", 
 test("cache deduplicates reads, serves stale during refresh, evicts and retries failures", async () => {
   let clock = 0,
     calls = 0;
-  const read = createCache<number>(10, 1, () => clock);
+  const read = createCache<number>({ ttl: 10, capacity: 1, now: () => clock });
   const load = async () => ++calls;
   assert.deepEqual(
     await Promise.all([read("a", load), read("a", load)]),
@@ -125,4 +116,72 @@ test("cache deduplicates reads, serves stale during refresh, evicts and retries 
     }),
   );
   assert.equal(await read("fail", load), 5);
+});
+
+test("stale snapshots retain their dates, back off, and expire; confirmed removals invalidate", async () => {
+  let now = 0,
+    calls = 0;
+  const removed = Error("unpublished");
+  const read = createCache<string>({
+    ttl: 10,
+    staleFor: 20,
+    retryDelay: 15,
+    now: () => now,
+    invalidateOn: (e) => e === removed,
+  });
+  const unavailable = async () => {
+    calls++;
+    throw Error("offline");
+  };
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  await read("a", async () => "2026-01-01");
+  now = 11;
+  const wave = await Promise.all(
+    Array.from({ length: 10 }, () => read("a", unavailable)),
+  );
+  assert.deepEqual(new Set(wave), new Set(["2026-01-01"]));
+  await settle();
+  assert.equal(calls, 1);
+  now = 20;
+  assert.equal(await read("a", unavailable), "2026-01-01");
+  assert.equal(calls, 1);
+  now = 27;
+  await read("a", unavailable);
+  await settle();
+  now = 31;
+  await assert.rejects(read("a", unavailable), /offline/);
+  assert.equal(calls, 2);
+  now = 43;
+  assert.equal(await read("a", async () => "2026-01-02"), "2026-01-02");
+  now += 11;
+  const missing = async () => {
+    throw removed;
+  };
+  await read("a", missing);
+  await settle();
+  await assert.rejects(read("a", missing), /unpublished/);
+  assert.equal(await read("a", async () => "republished"), "republished");
+});
+
+test("README paths follow the selected repository even if only the root metadata gives its directory", () => {
+  const manifest = { repository: "git+https://github.com/example/mono.git" };
+  const pack = {
+    "dist-tags": { latest: "1" },
+    versions: { "1": manifest },
+    repository: {
+      url: "https://github.com/example/mono",
+      directory: "packages/widget",
+    },
+  };
+  assert.equal(packageInfo(pack).directory, "packages/widget");
+  assert.equal(
+    packageInfo({
+      ...pack,
+      repository: {
+        ...pack.repository,
+        url: "https://github.com/example/other",
+      },
+    }).directory,
+    "",
+  );
 });

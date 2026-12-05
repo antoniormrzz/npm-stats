@@ -13,7 +13,6 @@ import {
   nameFromPath,
   periodOf,
   detailUrl,
-  downloadTotal,
   countLabel,
 } from "../../domain/packages";
 import { downloadsApi, getPackage, Missing } from "../../server/npm";
@@ -26,7 +25,8 @@ try {
 } catch (error) {
   Astro.response.status = error instanceof Missing ? 404 : 502;
 }
-const rows = data?.range ? buckets(data.series, period, data.range) : [];
+const history = data?.history;
+const rows = history ? buckets(history.series, period, history.range) : [];
 const yearly = period === "last-year";
 const title = data
   ? "npm Download Statistics for " +
@@ -88,29 +88,31 @@ const description =
         <section class="panel">
           <h2>Downloads</h2>
           <strong class="metric">
-            {downloadTotal(data.series).toLocaleString("en-US")}
+            {history?.total?.toLocaleString("en-US") ?? "Unavailable"}
           </strong>
+          {!history && <p>Download statistics are temporarily unavailable. <a href={detailUrl("package", name, period)}>Retry counts</a></p>}
+          {history?.total === null && <p>Some daily counts are missing for this period.</p>}
           <Periods kind="package" {name} {period} />
-          {data.range && (
+          {history && (
             <Market
               client:visible
               {name}
               names={[name]}
               api={downloadsApi}
-              initial={data.series}
-              range={data.range}
+              initial={history.series}
+              range={history.range}
               {period}
             />
           )}
-          {period !== "last-day" && (
+          {history && period !== "last-day" && (
             <>
               <details class="data-table">
                 <summary>View {yearly ? "monthly" : "daily"} counts</summary>
                 <table>
-                  {yearly && data.series.length > 0 && (
+                  {yearly && (
                     <caption>
-                      Downloads from {data.series[0].day} through{" "}
-                      {data.series[data.series.length - 1].day}
+                      Downloads from {history.range.start} through{" "}
+                      {history.range.end}
                     </caption>
                   )}
                   <thead>
@@ -137,10 +139,10 @@ const description =
               </details>
             </>
           )}
-          {data.range && (yearly || period === "last-month") && (
+          {history && (yearly || period === "last-month") && (
             <CsvLink
               csv={packageCsv(rows, period)}
-              filename={name + "-" + period + "-" + data.range.end + ".csv"}
+              filename={name + "-" + period + "-" + history.range.end + ".csv"}
               label="Download CSV"
             />
           )}
@@ -150,7 +152,7 @@ const description =
       </div>
       <section class="panel readme markdown-body" aria-label="Package README">
         {data.readme ? (
-          <Readme text={data.readme} repo={data.repo} />
+          <Readme text={data.readme} repo={data.repo} directory={data.directory} />
         ) : data.home ? (
           <a href={data.home}>Visit homepage</a>
         ) : (

@@ -37,6 +37,7 @@ main {
   padding-block: clamp(1.5rem, 5vw, 4.5rem);
 }
 .wrap {
+  container-type: inline-size;
   width: min(72rem, calc(100% - clamp(2rem, 8vw, 7rem)));
   margin-inline: auto;
 }
@@ -713,4 +714,39 @@ td {
 .partial-month strong {
   color: var(--ink);
   margin-right: 0.35em;
+}
+
+/* At high zoom, size controls against the space inside the page gutters. */
+@container (max-width: 17rem) {
+  .brand span {
+    display: none;
+  }
+  .mobile summary {
+    padding-inline: 0.4rem;
+  }
+  .mobile nav {
+    width: 100cqi;
+  }
+  .controls,
+  .search-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .panel {
+    padding: 0.65rem;
+    overflow-wrap: anywhere;
+  }
+  .market {
+    padding: 0.5rem;
+  }
+  .command,
+  .plot-dates {
+    flex-wrap: wrap;
+  }
+  .plot-dates {
+    margin-inline-start: 0;
+  }
+  .data-table,
+  .cdn-stats {
+    overflow-x: auto;
+  }
 }

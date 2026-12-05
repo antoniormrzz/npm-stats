@@ -178,6 +178,12 @@ test("accessible pages and responsive navigation", async ({ page }, info) => {
 test("published README fallback, rich text and yearly summaries", async ({
   page,
 }) => {
+  await page.route("https://raw.githubusercontent.com/**", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+    }),
+  );
   await page.goto("/package/typescript?period=last-year");
   const readme = page.locator(".markdown-body");
   await expect(
@@ -194,6 +200,23 @@ test("published README fallback, rich text and yearly summaries", async ({
     "32",
   );
   await expect(readme.getByRole("table")).toBeVisible();
+  const logo = readme.getByRole("img", { name: "Theme logo" });
+  await logo.scrollIntoViewIfNeeded();
+  for (const theme of ["dark", "light"] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    await expect
+      .poll(() => logo.evaluate((el) => (el as HTMLImageElement).currentSrc))
+      .toBe(
+        "https://raw.githubusercontent.com/demo/project/HEAD/packages/compiler/media/" +
+          theme +
+          ".png",
+      );
+  }
+  await expect(logo).toHaveAttribute(
+    "srcset",
+    /https:\/\/example.org\/light-large.png 2x/,
+  );
+  await expect(readme.locator("form")).toHaveCount(0);
   await page.getByText("View monthly counts").click();
   await expect(page.locator(".data-table tbody tr")).toHaveCount(1);
   await expect(page.locator(".data-table tbody")).toContainText("Jan 2026");
@@ -210,4 +233,106 @@ test("published README fallback, rich text and yearly summaries", async ({
   await expect(
     page.getByRole("link", { name: "Visit homepage" }),
   ).toBeVisible();
+});
+
+test("package content remains indexable through download outages and recovers", async ({
+  page,
+}, info) => {
+  for (const failure of ["404", "503", "429", "timeout", "invalid"]) {
+    const name = "outage-" + failure + "-" + info.project.name;
+    const path = "/package/" + name + "?period=last-month";
+    expect((await page.goto(path))?.status()).toBe(200);
+    await expect(page.locator("h1").first()).toHaveText(name);
+    await expect(page.locator("link[rel=canonical]")).toHaveAttribute(
+      "href",
+      "https://www.npmstats.info" + path,
+    );
+    await expect(page.locator("meta[name=robots]")).toHaveCount(0);
+    await expect(page.locator(".markdown-body")).toContainText(
+      "Package documentation",
+    );
+    await expect(page.locator(".command")).toContainText(name);
+    await expect(
+      page.getByRole("link", { name: "tslib", exact: true }),
+    ).toHaveAttribute("href", /package\/tslib/);
+    await expect(page.locator(".metric")).toHaveText("Unavailable");
+    await expect(page.locator("a[download]")).toHaveCount(0);
+    await page.getByRole("link", { name: "Retry counts" }).click();
+    await expect(page.locator(".metric")).toHaveText("60");
+    await expect(page.locator("a[download]")).toHaveCount(1);
+  }
+});
+
+test("package exports agree with incomplete and duplicate daily counts", async ({
+  page,
+}) => {
+  for (const [pkg, total, middle] of [
+    ["gap", "Unavailable", ""],
+    ["duplicate", "60", "20"],
+  ]) {
+    await page.goto("/package/" + pkg);
+    await expect(page.locator(".metric")).toHaveText(total);
+    const table = page.locator(".data-table");
+    await table.locator("summary").click();
+    await expect(table.locator("tbody tr").nth(1)).toContainText(
+      middle || "Unavailable",
+    );
+    const csv = decodeURIComponent(
+      (await page.locator("a[download]").getAttribute("href"))!,
+    );
+    expect(csv).toContain("2026-01-02," + middle + "\r\n");
+  }
+});
+
+test("sitemap contains distinct canonical locations and no synthetic last-modified dates", async ({
+  page,
+  request,
+}) => {
+  const xml = await (await request.get("/sitemap.xml")).text();
+  const result = await page.evaluate((xml) => {
+    const doc = new DOMParser().parseFromString(xml, "application/xml");
+    return {
+      urls: [...doc.querySelectorAll("loc")].map((el) => el.textContent),
+      unexpected: doc.querySelectorAll("parsererror,lastmod").length,
+    };
+  }, xml);
+  expect(result.unexpected).toBe(0);
+  expect(result.urls.length).toBe(new Set(result.urls).size);
+  expect(
+    result.urls.every(
+      (s) => s && new URL(s).origin === "https://www.npmstats.info",
+    ),
+  ).toBe(true);
+  expect(result.urls.some((s) => s?.includes("%2F"))).toBe(true);
+  expect(result.urls).toEqual(
+    expect.arrayContaining(
+      ["/about", "/sponsor", "/user/antoniormrzz?period=last-month"].map(
+        (p) => "https://www.npmstats.info" + p,
+      ),
+    ),
+  );
+});
+
+test("the package and mobile menu fit at high zoom", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 850 });
+  await page.addInitScript(() =>
+    localStorage.setItem("dependencies-layout", "list"),
+  );
+  await page.goto("/package/%40stdlib%2Fmath-base-special");
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty("zoom", "200%");
+  });
+  await page.getByText("Menu", { exact: true }).click();
+  const nav = page.getByRole("navigation", { name: "Mobile" });
+  await expect(
+    nav.getByRole("link", { name: "About", exact: true }),
+  ).toBeVisible();
+  const bounds = await nav.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Menu", { exact: true })).toBeFocused();
 });

@@ -1,0 +1,73 @@
+import { test, expect } from "@playwright/test";
+
+test("top 50 exports survive one failed group and use a fixed comparison cohort", async ({
+  page,
+  request,
+}, info) => {
+  const owner = "cohort-" + info.project.name;
+  const logs = async () =>
+    (await (
+      await request.get("http://127.0.0.1:4391/requests")
+    ).json()) as Record<string, number>;
+  for (const [period, days] of [
+    ["last-day", 1],
+    ["last-week", 7],
+    ["last-month", 30],
+    ["last-year", 365],
+  ] as const) {
+    const url = "/user/" + owner + "?period=" + period + "&sort=downloads";
+    await page.goto(url);
+    const expected = Array.from({ length: 130 }, (_, i) => ({
+      name: owner + "-" + i,
+      rate: i + 1,
+      total: days * (i + 1) + (i === 0 ? 1200 : 0),
+    })).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+    const all = expected.reduce((n, row) => n + row.total, 0);
+    const top = expected.slice(0, 50);
+    const previous = top.reduce((n, row) => n + row.rate * 28, 0);
+    const change = top.some((row) => row.rate === 1) ? 1200 : 0;
+    const start = new Date(Date.UTC(2026, 11, 32 - days))
+      .toISOString()
+      .slice(0, 10);
+    const link = page.getByRole("link", { name: "Export top 50 CSV" });
+    const csv = decodeURIComponent(
+      (await link.getAttribute("href"))!.split(",").slice(1).join(","),
+    );
+    expect(csv.trimEnd().split("\r\n").slice(1)).toEqual(
+      top.map((row, i) =>
+        [i + 1, row.name, start, "2026-12-31", row.total].join(","),
+      ),
+    );
+    await expect(page.locator(".metric")).toHaveText(
+      all.toLocaleString("en-US"),
+    );
+    await expect(page.locator(".market-change strong")).toHaveText(
+      (change ? "↑ +" : "") + ((100 * change) / previous).toFixed(1) + "%",
+    );
+    // The ranking panel is optional and can be reverted independently of CSV.
+    const hasRankings = await page
+      .getByRole("link", { name: "Most downloaded" })
+      .count();
+    if (hasRankings)
+      await expect(page.locator(".leaders tbody tr").first()).toContainText(
+        Intl.NumberFormat("en-US", {
+          style: "percent",
+          maximumFractionDigits: 2,
+        }).format(top[0].total / all),
+      );
+    const prefix = "/downloads/point/" + period + "/" + owner + "-";
+    const groupReads = async () =>
+      Object.entries(await logs())
+        .filter(([path]) => path.startsWith(prefix))
+        .map(([, count]) => count);
+    expect(await groupReads()).toEqual([1, 2]);
+    await Promise.all([page.waitForEvent("download"), link.click()]);
+    await page.getByRole("link", { name: "Next →" }).click();
+    if (hasRankings)
+      await page.getByRole("link", { name: "Registry order" }).click();
+    expect(await groupReads()).toEqual([1, 2]);
+  }
+  await page.goto("/user/cohort-failed-" + info.project.name);
+  await expect(page.getByRole("link", { name: "Retry counts" })).toBeVisible();
+  await expect(page.locator("a[download]")).toHaveCount(0);
+});

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   aggregateDays,
+  normalizeHistory,
   batches,
   buckets,
   candles,
@@ -148,4 +149,28 @@ test("published examples decline across four successive four-week windows", () =
       name === "bower" ? ["-0.8", "-3.1", "-3.1"] : ["-3.3", "-21.6", "-15.7"],
     );
   }
+});
+
+test("normalize provider coverage once for the total, table and CSV", () => {
+  const start = "2026-01-01",
+    end = "2026-01-03";
+  const first = { day: start, downloads: 10 },
+    last = { day: end, downloads: 30 };
+  const read = (downloads: unknown[]) =>
+    normalizeHistory({ start, end, downloads }, "last-month");
+  const gap = read([last, first, first]);
+  assert.deepEqual(gap.series, [first, last]);
+  assert.equal(gap.total, null);
+  assert.equal(buckets(gap.series, "last-month", gap.range)[1].downloads, null);
+  assert.equal(
+    read([last, first, first, { day: "2026-01-02", downloads: 0 }]).total,
+    40,
+  );
+  assert.throws(() => read([first, { ...first, downloads: 9 }]), /Conflicting/);
+  for (const date of ["2026-00-01", "2026-02-29", "2026-01-04", "2000-01-01"]) {
+    assert.throws(() =>
+      normalizeHistory({ start: date, end, downloads: [] }, "last-month"),
+    );
+  }
+  assert.throws(() => read([{ day: end, downloads: -1 }]));
 });

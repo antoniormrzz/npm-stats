@@ -5,6 +5,9 @@ export default defineConfig({
   testMatch: "*.spec.ts",
   workers: 1,
   use: {
+    // Local browser traffic goes directly to the app. External HTTPS requests
+    // reach the fixture's rejecting CONNECT handler unless a test mocks them.
+    launchOptions: { proxy: { server: api, bypass: "127.0.0.1,localhost" } },
     baseURL: "http://127.0.0.1:4390",
     channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
     trace: "retain-on-failure",
@@ -24,6 +27,7 @@ export default defineConfig({
         NPMSTATS_REGISTRY: api,
         NPMSTATS_PACKAGE_CDN: api + "/files",
         NPMSTATS_DOWNLOADS: api,
+        NPMSTATS_TIMEOUT_MS: "1000",
         GOOGLE_ANALYTICS_ID: "",
       },
     },

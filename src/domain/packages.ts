@@ -44,12 +44,6 @@ export function pageOf(value: string | null) {
 export function pageItems<T>(items: T[], page: number) {
   return items.slice((page - 1) * 10, page * 10);
 }
-export function groupsOf<T>(items: T[], size: number) {
-  const groups: T[][] = [];
-  for (let i = 0; i < items.length; i += size)
-    groups.push(items.slice(i, i + size));
-  return groups;
-}
 const monthFormat = new Intl.DateTimeFormat("en-US", {
   month: "short",
   year: "numeric",
@@ -65,23 +59,12 @@ export function hasReadme(text: unknown): text is string {
     !/^ERROR: No README data found!?$/i.test(text.trim())
   );
 }
-export const downloadTotal = (series: Download[]) =>
-  series.reduce((n, v) => n + v.downloads, 0);
-type Point = { downloads: number };
-export function pointTotal(points: Point | Record<string, Point | null>) {
-  if (typeof points.downloads === "number") return points.downloads;
-  return Object.values(points).reduce<number>(
-    (n, p) => n + (p?.downloads ?? 0),
-    0,
-  );
-}
-
 type Manifest = ManifestDependencies & {
   author?: { name?: string } | string;
   maintainers?: { name?: string }[];
   readme?: string;
   homepage?: string;
-  repository?: { url?: string } | string;
+  repository?: { url?: string; directory?: string } | string;
   bugs?: { url?: string };
   _npmUser?: { name?: string; trustedPublisher?: { id?: string } };
 };
@@ -105,12 +88,22 @@ export function packageInfo(metadata: Metadata) {
     metadata.bugs,
   ];
   let repo = "";
+  let directory = "";
   for (const entry of repositories) {
     const url = typeof entry === "string" ? entry : entry?.url;
     const match = url?.match(/github\.com[:/]([\w.-]+)\/([\w.-]+)/i);
-    if (match) {
-      repo =
-        "https://github.com/" + match[1] + "/" + match[2].replace(/\.git$/, "");
+    if (!match) continue;
+    const address =
+      "https://github.com/" + match[1] + "/" + match[2].replace(/\.git$/, "");
+    if (!repo) repo = address;
+    if (
+      repo === address &&
+      typeof entry === "object" &&
+      "directory" in entry &&
+      typeof entry.directory === "string" &&
+      entry.directory
+    ) {
+      directory = entry.directory;
       break;
     }
   }
@@ -143,6 +136,7 @@ export function packageInfo(metadata: Metadata) {
     maintainers,
     branches: dependencyBranches(manifest),
     repo,
+    directory,
     home,
     readme,
   };

@@ -1,4 +1,4 @@
-import { readmeResourceUrl } from "../domain/readme";
+import { readmeResourceUrl, readmeSrcSet } from "../domain/readme";
 import Markdown from "react-markdown";
 import raw from "rehype-raw";
 import sanitize, { defaultSchema } from "rehype-sanitize";
@@ -13,11 +13,20 @@ const schema = {
   clobberPrefix: "readme-",
   attributes: {
     ...defaultSchema.attributes,
+    img: [...(defaultSchema.attributes?.img ?? []), "srcSet"],
     source: [...(defaultSchema.attributes?.source ?? []), "media"],
   },
 };
 
-export default function Readme({ text, repo }: { text: string; repo: string }) {
+export default function Readme({
+  text,
+  repo,
+  directory,
+}: {
+  text: string;
+  repo: string;
+  directory: string;
+}) {
   return (
     <Markdown
       remarkPlugins={[gfm]}
@@ -28,12 +37,16 @@ export default function Readme({ text, repo }: { text: string; repo: string }) {
         [prism, { ignoreMissing: true }],
       ]}
       components={{
-        img: ({ node: _node, src, alt, ...props }) => (
+        source: ({ node: _node, srcSet, ...props }) => (
+          <source {...props} srcSet={readmeSrcSet(srcSet, repo, directory)} />
+        ),
+        img: ({ node: _node, src, srcSet, alt, ...props }) => (
           <img
             {...props}
             loading="lazy"
             alt={alt ?? ""}
-            src={readmeResourceUrl(src, repo, true)}
+            src={readmeResourceUrl(src, repo, true, directory)}
+            srcSet={readmeSrcSet(srcSet, repo, directory)}
           />
         ),
         a: ({ node: _node, href, ...props }) => (
@@ -42,7 +55,7 @@ export default function Readme({ text, repo }: { text: string; repo: string }) {
             href={
               href?.startsWith("#")
                 ? "#readme-" + href.slice(1)
-                : readmeResourceUrl(href, repo, false)
+                : readmeResourceUrl(href, repo, false, directory)
             }
           />
         ),
