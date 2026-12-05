@@ -24,6 +24,6 @@ test("sort the entire maintainer listing and retain the order across pages and p
   await expect(leaders).toHaveCount(0);
   await page.goto("/");
   await expect(
-    page.getByRole("link", { name: /Sindre Sorhus/ }),
-  ).toHaveAttribute("href", /sindresorhus.*sort=downloads/);
+    page.getByRole("link", { name: "Evan You’s most downloaded packages" }),
+  ).toHaveAttribute("href", "/user/yyx990803?period=last-month&sort=downloads");
 });
