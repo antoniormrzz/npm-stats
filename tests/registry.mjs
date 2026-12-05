@@ -35,6 +35,19 @@ const server = createServer(async (req, res) => {
       '# TypeScript\n\n[Usage](#usage)\n\n## Usage\n\n<details><summary>Example</summary><img src="media/demo.png" alt="Demo" width="32"></details>\n\n<picture><source media="(prefers-color-scheme: dark)" srcset="media/dark.png 1x, media/dark-large.png 2x"><img src="media/light.png" srcset="media/light.png 1x, https://example.org/light-large.png 2x" alt="Theme logo"></picture>\n\n<form>Unsupported form</form>\n\n| Tool | Version |\n| --- | --- |\n| tsc | 1 |',
     );
   }
+  // The production CDN rejects percent-encoded scope markers.
+  if (url.pathname === "/files/@angular/material@22.3.2/README.md") {
+    res.setHeader("Content-Type", "text/markdown");
+    return res.end(
+      "# Angular Material\n\nThe sources are in the [Angular Material](https://github.com/angular/components) repo.",
+    );
+  }
+  if (path === "/@angular/material")
+    return send({
+      "dist-tags": { latest: "22.3.2" },
+      versions: { "22.3.2": {} },
+      homepage: "https://material.angular.dev",
+    });
   if (path.startsWith("/files/")) return send({}, 404);
   if (path === "/health") return send(true);
   if (path === "/requests") return send(Object.fromEntries(requests));

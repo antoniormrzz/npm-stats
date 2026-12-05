@@ -165,7 +165,7 @@ test("release chronology deduplicates snapshots and compares full declarations b
   assert.equal(packageInfo(pack).published, "2020-01-01");
   assert.equal(packageInfo(pack).firstPublished, "2019-01-01");
 });
-test("each timeline retains 30 stops and a predecessor even after a long run of prereleases", () => {
+test("the timeline indexes every stable and prerelease version", () => {
   const stable = Array.from({ length: 80 }, (_, i) => "1." + i + ".0");
   const beta = Array.from({ length: 100 }, (_, i) => "2.0.0-beta." + i);
   const versions = Object.fromEntries(
@@ -180,9 +180,9 @@ test("each timeline retains 30 stops and a predecessor even after a long run of 
   });
   assert.deepEqual(
     catalog.releases.map((r) => r.version),
-    [...stable.slice(-31), ...beta.slice(-31)],
+    [...stable, ...beta],
   );
-  assert.equal(catalog.snapshots?.length, 62);
+  assert.equal(catalog.snapshots?.length, 180);
 });
 test("Deno, Bun and CLI inference handle scopes, ambiguous binaries and aliases", () => {
   assert.equal(

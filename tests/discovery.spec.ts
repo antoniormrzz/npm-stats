@@ -44,6 +44,16 @@ test("npm aliases resolve once and keyword search paginates without JavaScript",
   await expect(page.locator(".data-table table")).toBeVisible();
   await page.close();
 });
+test("scoped packages can read their published README from the CDN", async ({
+  page,
+}) => {
+  await page.goto("/package/%40angular%2Fmaterial");
+  await expect(page.locator("#readme")).toContainText("The sources are in");
+  await expect(page.locator("#readme a")).toHaveAttribute(
+    "href",
+    "https://github.com/angular/components",
+  );
+});
 test("shared type checks, accessible license and pinned release changes", async ({
   page,
   request,
@@ -76,7 +86,7 @@ test("shared type checks, accessible license and pinned release changes", async 
   await change.click();
   await expect(page.getByRole("dialog")).toContainText("1.0.0 → 2.0.0");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Include prereleases" }).click();
+  await page.getByRole("checkbox", { name: "Include prereleases" }).click();
   const card = page.locator("#dependencies"),
     canvas = card.locator(".react-flow");
   const dimensions = () =>
@@ -160,8 +170,8 @@ test("oversized release archives support older exact versions and reuse predeces
   await page.locator("#dependencies").scrollIntoViewIfNeeded();
   const slider = page.getByRole("slider", { name: "Release timeline" });
   await expect(slider).toBeEnabled();
-  await expect(slider).toHaveAttribute("max", "29");
-  await expect(page.locator(".version-picker option")).toHaveCount(30);
+  await expect(slider).toHaveAttribute("max", "104");
+  await expect(page.locator(".version-picker option")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "1 change", exact: true }),
   ).toBeVisible();
@@ -177,11 +187,11 @@ test("oversized release archives support older exact versions and reuse predeces
   await page.keyboard.press("Home");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
-  await expect(slider).toHaveAttribute("aria-valuetext", "1.77.0");
-  await expect.poll(() => selected.slice()).toEqual(["1.77.0"]);
+  await expect(slider).toHaveAttribute("aria-valuetext", "1.2.0");
+  await expect.poll(() => selected.slice()).toEqual(["1.2.0"]);
   const changes = page.getByRole("button", { name: "1 change", exact: true });
   await changes.click();
-  await expect(page.getByRole("dialog")).toContainText("1.76.0 → 1.77.0");
+  await expect(page.getByRole("dialog")).toContainText("1.1.0 → 1.2.0");
   await page.keyboard.press("Escape");
 
   await slider.scrollIntoViewIfNeeded();
@@ -194,24 +204,27 @@ test("oversized release archives support older exact versions and reuse predeces
   await page.waitForTimeout(350);
   await move(0.65);
   await page.waitForTimeout(350);
-  expect(selected).toEqual(["1.77.0"]);
+  expect(selected).toEqual(["1.2.0"]);
   const finalVersion = await slider.getAttribute("aria-valuetext");
-  expect(finalVersion).not.toBe("1.77.0");
+  expect(finalVersion).not.toBe("1.2.0");
   await page.mouse.up();
-  await expect.poll(() => selected.slice()).toEqual(["1.77.0", finalVersion]);
+  await expect.poll(() => selected.slice()).toEqual(["1.2.0", finalVersion]);
   await changes.click();
   await expect(page.getByRole("dialog")).toContainText("→ " + finalVersion);
   await page.keyboard.press("Escape");
-  await page.getByLabel("Release", { exact: true }).selectOption("1.77.0");
+  await slider.focus();
+  await slider.press("Home");
+  await slider.press("ArrowRight");
+  await slider.press("ArrowRight");
   await changes.click();
-  await expect(page.getByRole("dialog")).toContainText("1.76.0 → 1.77.0");
+  await expect(page.getByRole("dialog")).toContainText("1.1.0 → 1.2.0");
   expect(selected).toHaveLength(2);
 
   // An independent reader uses the same two cached manifests.
-  const r = await request.get("/api/releases?name=" + name + "&version=1.77.0");
+  const r = await request.get("/api/releases?name=" + name + "&version=1.2.0");
   expect(r.status()).toBe(200);
   const log = await registryLog();
-  for (const version of ["1.76.0", "1.77.0"])
+  for (const version of ["1.1.0", "1.2.0"])
     expect(log["/" + name + "/" + version]).toBe(1);
   expect(
     Object.keys(log).filter((k) => k.startsWith("/" + name + "/")),
@@ -219,7 +232,7 @@ test("oversized release archives support older exact versions and reuse predeces
   expect(log["/old-lib"]).toBeUndefined();
   await page.goto("/package/" + name + "?depVersion=1.2.0#dependencies");
   await expect(slider).toBeEnabled();
-  await expect(page.locator(".version-picker option")).toHaveCount(30);
+  await expect(page.locator(".version-picker option")).toHaveCount(0);
   await changes.click();
   await expect(page.getByRole("dialog")).toContainText("1.1.0 → 1.2.0");
 });
@@ -237,7 +250,7 @@ test("compare packages on shared dates, and sort the maintainer listing by publi
   await expect(page.locator("tbody tr").nth(1)).toContainText("Unavailable");
   await page.goto("/user/sort-example");
   const profile = page
-    .locator(".packages-heading")
+    .locator(".identity-text")
     .getByRole("link", { name: "npm profile for @sort-example" });
   await expect(profile).toHaveAttribute(
     "href",

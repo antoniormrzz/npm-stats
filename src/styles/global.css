@@ -995,10 +995,7 @@ dialog.counts-dialog {
   width: 34px;
   height: 26px;
 }
-.resource-links .socket-mark {
-  border-radius: 0.3rem;
-  filter: grayscale(1);
-}
+
 .resource-links a:hover,
 .action-chip:hover,
 .icon-action:hover {

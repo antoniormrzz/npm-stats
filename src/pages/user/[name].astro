@@ -60,6 +60,17 @@ const description =
         />
         <div class="identity-text">
           <h1>@{name}</h1>
+          <div class="profile-actions">
+            {" "}
+            <a
+              class="icon-action npm-profile"
+              href={"https://www.npmjs.com/~" + encodeURIComponent(name)}
+              aria-label={"npm profile for @" + name}
+              title="npm profile"
+            >
+              <i class="npm-mini" aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </header>
       <section class="panel">
@@ -115,14 +126,6 @@ const description =
           <h2>
             Packages <span class="count">{data.count}</span>
           </h2>
-          <a
-            class="icon-action npm-profile"
-            href={"https://www.npmjs.com/~" + encodeURIComponent(name)}
-            aria-label={"npm profile for @" + name}
-            title="npm profile"
-          >
-            <i class="npm-mini" aria-hidden="true" />
-          </a>
         </div>
         <form class="inline-form" action={Astro.url.pathname}>
           <input type="hidden" name="period" value={period} />

@@ -302,7 +302,7 @@
 }
 .release-row,
 .release-meta,
-.release-title,
+.release-version,
 .diff-action,
 .mini-action {
   display: flex;
@@ -312,25 +312,34 @@
   gap: 0.5rem;
   min-width: 0;
 }
-.release-title {
+.release-version {
   gap: 0.4rem;
-  font-size: 0.82rem;
-  color: var(--muted);
+  min-width: 0;
+  font-weight: 700;
+}
+.release-version code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.release-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 32px;
+  font-size: 0.77rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.release-filter input {
+  margin: 0;
+  accent-color: var(--highlight);
 }
 .release-strip svg,
 .changes-dialog svg {
   width: 1rem;
   height: 1rem;
   flex: none;
-}
-.release-row .version-picker {
-  font:
-    600 0.82rem ui-monospace,
-    monospace;
-  min-height: 36px;
-  width: 9em;
-  max-width: 36%;
-  padding: 0.4rem 1.6rem 0.4rem 0.6rem;
 }
 .release-date,
 .release-meta {
@@ -418,9 +427,6 @@
   .release-row {
     gap: 0.25rem;
   }
-  .release-title svg {
-    display: none;
-  }
 }
 .release-date {
   white-space: nowrap;
@@ -465,17 +471,6 @@
   border: 2px solid #6882a0;
   border-radius: 50%;
   background: #c1d0df;
-}
-@media (max-width: 40rem) {
-  .release-title {
-    font-size: 0;
-  }
-  .release-title svg {
-    display: block;
-  }
-  .release-row .version-picker {
-    width: 8em;
-  }
 }
 .view-controls button {
   display: inline-flex;

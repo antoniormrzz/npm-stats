@@ -1,4 +1,5 @@
-import { Square2StackIcon, CheckIcon } from "@heroicons/react/20/solid";
+import { CheckIcon } from "@heroicons/react/20/solid";
+import { Square2StackIcon } from "@heroicons/react/24/outline";
 import { useEffect, useState } from "react";
 import {
   installCommand,
@@ -137,7 +138,11 @@ export default function Install({
           aria-label="Copy command"
           onClick={() => copy(command)}
         >
-          {copied === command ? <CheckIcon /> : <Square2StackIcon />}
+          {copied === command ? (
+            <CheckIcon />
+          ) : (
+            <Square2StackIcon strokeWidth={2} />
+          )}
         </button>
       </div>
       {cli.names.length > 0 && (
@@ -167,7 +172,7 @@ export default function Install({
               {copied === runCommand ? (
                 <CheckIcon />
               ) : (
-                <Square2StackIcon />
+                <Square2StackIcon strokeWidth={2} />
               )}
             </button>
           </div>

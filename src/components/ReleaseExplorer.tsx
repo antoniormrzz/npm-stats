@@ -6,7 +6,6 @@ import {
   type CSSProperties,
 } from "react";
 import {
-  AdjustmentsHorizontalIcon,
   ArrowPathIcon,
   ArrowsRightLeftIcon,
   ChevronRightIcon,
@@ -18,7 +17,6 @@ import Dependencies from "./Dependencies";
 import {
   releaseGraph,
   prerelease,
-  timelineLimit,
   type ReleaseGraph,
   type Catalog,
 } from "../domain/releases";
@@ -67,35 +65,15 @@ export default function ReleaseExplorer({
       });
     return () => ctrl.abort();
   }, [api, catalog, count, attempt]);
-  const candidates = useMemo(
+  const releases = useMemo(
     () => catalog?.releases.filter((r) => pre || !prerelease(r.version)) ?? [],
     [catalog, pre],
   );
-  const releases = useMemo(() => {
-    const window = candidates.slice(-timelineLimit);
-    if (
-      !catalog ||
-      unavailable ||
-      pre !== startingPre ||
-      (!pre && prerelease(initial.version)) ||
-      window.some((r) => r.version === initial.version)
-    )
-      return window;
-    // A pinned historical URL keeps its original graph and up to 29 recent stops.
-    return [
-      { version: initial.version, date: initial.date, snapshot: -1 },
-      ...window.slice(-(timelineLimit - 1)),
-    ];
-  }, [candidates, catalog, initial, pre, startingPre, unavailable]);
   const indices = useMemo(
     () => new Map(releases.map((r, i) => [r.version, i])),
     [releases],
   );
   const index = indices.get(version) ?? -1;
-  const options = useMemo(
-    () => releases.map((r) => <option key={r.version}>{r.version}</option>),
-    [releases],
-  );
   const hasPre = useMemo(
     () => catalog?.releases.some((r) => prerelease(r.version)),
     [catalog],
@@ -103,8 +81,7 @@ export default function ReleaseExplorer({
   useEffect(() => {
     if (!catalog || index < 0) return;
     const selected = releases[index],
-      position = candidates.indexOf(selected),
-      previous = candidates[position - 1],
+      previous = releases[index - 1],
       snapshots = catalog.snapshots;
     const local = snapshots && selected.snapshot >= 0;
     if (dragging && !local) return;
@@ -115,9 +92,8 @@ export default function ReleaseExplorer({
       !unavailable &&
       selected.version === initial.version &&
       pre === startingPre &&
-      (position < 0 ||
-        (initial.previous === previous?.version &&
-          (initial.diff || !previous)));
+      initial.previous === previous?.version &&
+      (initial.diff || !previous);
     const hit = memo.current.get(key) ?? (useInitial ? initial : undefined);
     setBusy(!local && !hit);
     // Local scrubbing coalesces rapid pointer events. Remote scrubbing waits for a pause.
@@ -148,7 +124,7 @@ export default function ReleaseExplorer({
           }
           if (ctrl.signal.aborted) return;
           memo.current.set(key, next);
-          if (memo.current.size > timelineLimit * 2)
+          if (memo.current.size > 60)
             memo.current.delete(memo.current.keys().next().value!);
           setGraph(next);
         } catch {
@@ -167,7 +143,6 @@ export default function ReleaseExplorer({
     api,
     catalog,
     index,
-    candidates,
     releases,
     pre,
     version,
@@ -211,44 +186,40 @@ export default function ReleaseExplorer({
       {count > 1 && (
         <footer className="release-strip">
           <div className="release-row">
-            <span
-              className="release-title"
-              title={"Latest " + timelineLimit + " releases per view"}
-            >
-              <TagIcon /> Release
+            <span className="release-version" title={version}>
+              <TagIcon aria-hidden="true" />
+              <code>{version}</code>
             </span>
-            <select
-              className="version-picker"
-              aria-label="Release"
-              value={version}
-              disabled={!catalog}
-              onChange={(e) => setVersion(e.target.value)}
-            >
-              {!selected && <option value={version}>{version}</option>}
-              {options}
-            </select>
             <time className="release-date" dateTime={date}>
               {date?.slice(0, 10)}
             </time>
-            {hasPre && (
-              <button
-                className="mini-action"
-                title="Include prereleases"
-                aria-label="Include prereleases"
-                aria-pressed={pre}
-                onClick={() => {
-                  const next = catalog?.releases
-                    .filter((r) => !pre || !prerelease(r.version))
-                    .slice(-timelineLimit);
-                  if (!next?.length) return;
-                  if (!next.some((r) => r.version === version))
-                    setVersion(next[next.length - 1].version);
-                  setPre(!pre);
-                }}
-              >
-                <AdjustmentsHorizontalIcon />
-              </button>
-            )}
+            {hasPre &&
+              catalog?.releases.some((r) => !prerelease(r.version)) && (
+                <label
+                  className="release-filter"
+                  title="Include prerelease versions in the timeline"
+                >
+                  <input
+                    type="checkbox"
+                    aria-label="Include prereleases"
+                    checked={pre}
+                    onChange={(e) => {
+                      const include = e.target.checked;
+                      if (!include && prerelease(version)) {
+                        const recent = releases
+                          .slice(0, index)
+                          .findLast((r) => !prerelease(r.version));
+                        const fallback =
+                          recent ??
+                          releases.find((r) => !prerelease(r.version));
+                        if (fallback) setVersion(fallback.version);
+                      }
+                      setPre(include);
+                    }}
+                  />
+                  Prereleases
+                </label>
+              )}
             <a
               className="mini-action"
               href={link}

@@ -28,16 +28,7 @@ const links = [
     ({ label, mark, href, Icon }) =>
       href && (
         <a href={href} aria-label={label} title={label}>
-          {mark === "socket" ? (
-            <img
-              class="socket-mark"
-              aria-hidden="true"
-              alt=""
-              width="22"
-              height="22"
-              src="/icons/socket.png"
-            />
-          ) : Icon ? (
+          {Icon ? (
             <Icon aria-hidden="true" />
           ) : (
             <i

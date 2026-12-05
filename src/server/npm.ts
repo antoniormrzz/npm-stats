@@ -1,9 +1,7 @@
 import type { Listing } from "../domain/listings";
 import {
   releaseCatalog,
-  releaseIndex,
   prerelease,
-  timelineLimit,
   declarations,
   releasePair,
   releaseGraph,
@@ -69,7 +67,10 @@ async function json<T>(url: string, timeout = timeoutMs): Promise<T> {
 async function publishedReadme(name: string, version: string, filename = "") {
   const cdn =
     process.env.NPMSTATS_PACKAGE_CDN || "https://cdn.jsdelivr.net/npm";
-  const pkg = name.split("/").map(encodeURIComponent).join("/");
+  // jsDelivr requires the literal @scope/package separator.
+  const pkg = name.startsWith("@")
+    ? "@" + name.slice(1).split("/").map(encodeURIComponent).join("/")
+    : encodeURIComponent(name);
   const file = /^readme(?:[.][a-z0-9]+)?$/i.test(filename)
     ? filename
     : "README.md";
@@ -93,17 +94,15 @@ async function publishedReadme(name: string, version: string, filename = "") {
 }
 function packageSummary(pack: Metadata) {
   const info = packageInfo(pack);
-  const index = releaseIndex(pack);
-  const catalog = releaseCatalog(pack, undefined, index);
+  const catalog = releaseCatalog(pack);
   const current = declarations(pack.versions[info.version]);
-  // A large archive still opens at the displayed version without another registry read.
-  const includePre = prerelease(info.version);
-  const visible = catalog.releases
-    .filter((r) => includePre || !prerelease(r.version))
-    .slice(-timelineLimit);
   let initialGraph: ReleaseGraph | undefined;
-  if (!catalog.snapshots || !visible.some((r) => r.version === info.version)) {
-    const { selected, previous } = releasePair(index, info.version, includePre);
+  if (!catalog.snapshots) {
+    const { selected, previous } = releasePair(
+      catalog.releases,
+      info.version,
+      prerelease(info.version),
+    );
     initialGraph = releaseGraph(
       selected,
       current,
@@ -111,7 +110,7 @@ function packageSummary(pack: Metadata) {
       previous && declarations(pack.versions[previous.version]),
     );
   }
-  return { ...info, index, catalog, current, initialGraph };
+  return { ...info, catalog, current, initialGraph };
 }
 const metadata = createCache<ReturnType<typeof packageSummary>>({
   invalidateOn: (error) => error instanceof Missing,
@@ -353,14 +352,15 @@ export async function releaseSelection(
 ) {
   const info = await getPackageMetadata(name),
     catalog = info.catalog;
-  const { selected, previous } = releasePair(info.index, version, includePre);
+  const { selected, previous } = releasePair(
+    catalog.releases,
+    version,
+    includePre,
+  );
   if (!selected) throw new Missing();
   async function load(r: Release) {
     if (r.version === info.version) return info.current;
-    const cached = catalog.releases.find(
-      (release) => release.version === r.version,
-    );
-    if (catalog.snapshots && cached) return catalog.snapshots[cached.snapshot];
+    if (catalog.snapshots) return catalog.snapshots[r.snapshot];
     return oldReleases(name + "@" + r.version, async () =>
       declarations(
         await json<Manifest>(

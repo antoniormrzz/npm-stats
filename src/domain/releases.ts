@@ -27,7 +27,6 @@ export function declarations(m: ManifestDependencies) {
 export type Snapshot = ReturnType<typeof declarations>;
 export type Release = { version: string; date?: string; snapshot: number };
 export type Catalog = { releases: Release[]; snapshots: Snapshot[] | null };
-export const timelineLimit = 30;
 export const prerelease = (v: string) => v.split("+")[0].includes("-");
 export function releaseIndex(pack: Metadata): Release[] {
   return Object.keys(pack.versions)
@@ -46,13 +45,7 @@ export function releaseCatalog(
   limit = 512 * 1024,
   index = releaseIndex(pack),
 ): Catalog {
-  // Keep one predecessor per window so the first slider stop has a genuine diff.
-  const size = timelineLimit + 1;
-  const keep = new Set([
-    ...index.slice(-size),
-    ...index.filter((r) => !prerelease(r.version)).slice(-size),
-  ]);
-  const releases = index.filter((r) => keep.has(r)).map((r) => ({ ...r }));
+  const releases = index.map((r) => ({ ...r }));
   const snapshots: Snapshot[] = [],
     known = new Map<string, number>(),
     encoder = new TextEncoder();
