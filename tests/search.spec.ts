@@ -47,6 +47,11 @@ test("typing debounces, ranks a verified user first, and shares the results cach
   const links = popup.getByRole("link");
   await expect(links).toHaveCount(8);
   await expect(links.nth(0)).toHaveAccessibleName("@" + q + " User");
+  await expect(links.first().locator("img")).toHaveAttribute(
+    "src",
+    /thumbs\/png\?seed=collision-dropdown-/,
+  );
+  await expect(links.last()).toHaveCSS("border-top-left-radius", "0px");
   await expect(links.nth(1)).toHaveText(q);
   await expect(links.nth(2)).toHaveText(q + "-tools");
   expect(queries).toEqual([q]);
@@ -57,7 +62,16 @@ test("typing debounces, ranks a verified user first, and shares the results cach
   await expect(input).toBeFocused();
   await links.last().click();
   await expect(page).toHaveURL(/\/search\?q=/);
-  await expect(page.locator(".search-user")).toHaveText("@" + q + " User");
+  const match = page
+    .getByRole("list", { name: "Matching user" })
+    .getByRole("listitem")
+    .getByRole("link");
+  await expect(match).toHaveAccessibleName("@" + q + " User");
+  await expect(match.locator("img")).toHaveCSS("width", "44px");
+  const width = await page
+    .locator(".search-results")
+    .evaluate((el) => el.clientWidth);
+  expect((await match.boundingBox())!.width).toBeCloseTo(width, 0);
   await expect(page.locator(".search-results a").first()).toHaveText(q);
   const resolve = await request.get("/search/resolve?q=" + q, {
     maxRedirects: 0,
@@ -147,7 +161,9 @@ test("submit during pending suggestions and recover from independent upstream fa
   await started;
   await input.press("Enter");
   release();
-  await expect(page.locator(".search-user")).toHaveText("@owner User");
+  await expect(page.locator(".search-user")).toHaveAccessibleName(
+    "@owner User",
+  );
   await expect(page.locator(".search-results li")).toHaveCount(0);
   const partial = await (
     await request.get("/api/search?q=offline-user")

@@ -148,7 +148,7 @@ h1 {
 }
 .mobile nav {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
   position: absolute;
   inset-block-start: calc(100% + 0.5rem);
@@ -163,9 +163,6 @@ h1 {
 }
 .mobile nav a {
   display: flex;
-}
-.mobile nav a:not(.nav-icon) {
-  grid-column: 1 / -1;
 }
 .top .mobile nav a:hover {
   color: var(--accent);
@@ -1479,7 +1476,8 @@ registry-search button,
   list-style: none;
 }
 .search-popup a,
-.search-user {
+.search-user,
+.search-exact-package {
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -1493,7 +1491,7 @@ registry-search button,
 }
 .search-popup a:hover,
 .search-popup a:focus-visible,
-.search-user:hover {
+.search-exact-package:hover {
   background: var(--raised);
 }
 .search-popup a:focus-visible {
@@ -1504,21 +1502,75 @@ registry-search button,
   color: var(--muted);
 }
 .search-popup .all-results {
+  margin-top: 0.25rem;
+  border-radius: 0;
   border-top: 1px solid var(--line);
   color: var(--accent);
 }
-.search-user {
+.search-exact-package {
   width: fit-content;
   background: var(--paper);
   border: 1px solid var(--line);
 }
-.search-popup small,
-.search-user small {
+.search-exact-package small {
   font-size: 0.75rem;
   color: var(--highlight);
   padding: 0.1rem 0.45rem;
   background: var(--raised);
   border-radius: 0.3rem;
+}
+
+.search-users {
+  list-style: none;
+  padding: 0;
+  margin-block: 1rem;
+}
+.search-user,
+.search-popup .search-user {
+  width: 100%;
+  min-height: 4.75rem;
+  gap: 0.85rem;
+  padding: 0.75rem 1rem;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+.search-popup .search-user {
+  min-height: 3.75rem;
+  padding: 0.5rem 0.7rem;
+  margin-bottom: 0.25rem;
+}
+.search-user:is(:hover, :focus-visible),
+.search-popup .search-user:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+}
+.search-user .portrait {
+  width: 3rem;
+  height: 3rem;
+  background: var(--deep);
+}
+.search-popup .portrait {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.search-identity {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+  gap: 0.15rem;
+}
+.search-identity strong {
+  font-size: 1.125rem;
+}
+.search-identity small {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.search-user svg {
+  flex: none;
+  width: 1.15rem;
+  margin-left: auto;
+  color: var(--muted);
 }
 .registry-dialog {
   width: min(34rem, calc(100% - 2rem));

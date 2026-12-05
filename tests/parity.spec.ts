@@ -220,6 +220,12 @@ test("accessible pages and responsive navigation", async ({ page }, info) => {
   await expect(
     nav.getByRole("link", { name: "GitHub repository" }),
   ).toBeVisible();
+  if (info.project.name === "mobile") {
+    const github = nav.getByRole("link", { name: "GitHub repository" });
+    await expect(github.getByText("GitHub")).toBeVisible();
+    const positions = await nav.locator("a svg").evaluateAll(icons => icons.map(icon => icon.getBoundingClientRect().left));
+    expect(new Set(positions).size).toBe(1);
+  }
   const searchControlHeights = await page
     .locator("main registry-search :is(input, button)")
     .evaluateAll((controls) =>

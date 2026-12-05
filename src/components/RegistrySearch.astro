@@ -1,5 +1,6 @@
 ---
 import { MagnifyingGlassIcon } from "@heroicons/react/20/solid";
+import SearchUser from "./SearchUser.astro";
 import { maxQueryLength } from "../domain/search";
 interface Props {
   value?: string;
@@ -28,6 +29,9 @@ const { id, value = "" } = Astro.props;
       <MagnifyingGlassIcon aria-hidden="true" />
     </button>
   </form>
+  <template>
+    <SearchUser name="" />
+  </template>
   <div id={id} class="search-popup" hidden></div>
   <span
     class="sr-only"
@@ -38,7 +42,7 @@ const { id, value = "" } = Astro.props;
 </registry-search>
 
 <script>
-  import { detailUrl } from "../domain/packages";
+  import { avatarUrl, detailUrl } from "../domain/packages";
   import { normalizeQuery, type Suggestions } from "../domain/search";
 
   class RegistrySearch extends HTMLElement {
@@ -50,6 +54,7 @@ const { id, value = "" } = Astro.props;
       const input = this.querySelector("input")!;
       const popup = this.querySelector<HTMLElement>(".search-popup")!;
       const status = this.querySelector('[role="status"]')!;
+      const userTemplate = this.querySelector("template")!;
       const form = this.querySelector("form")!;
       let timer: number | undefined;
       let pending: AbortController | undefined;
@@ -65,29 +70,29 @@ const { id, value = "" } = Astro.props;
         popup.replaceChildren();
         status.textContent = "";
       }
-      function link(text: string, href: string, label?: string) {
+      function link(text: string, href: string) {
         const a = document.createElement("a");
         a.textContent = text;
         a.href = href;
-        if (label) {
-          const tag = document.createElement("small");
-          tag.textContent = label;
-          a.append(" ", tag);
-        }
         return a;
       }
       function show(q: string, result: Suggestions) {
         const links = result.packages.map((name) =>
           link(name, detailUrl("package", name, "last-month")),
         );
-        if (result.user)
-          links.unshift(
-            link(
-              "@" + result.user,
-              detailUrl("user", result.user, "last-month"),
-              "User",
-            ),
+        if (result.user) {
+          const user = userTemplate.content
+            .querySelector("a")!
+            .cloneNode(true) as HTMLAnchorElement;
+          user.href = detailUrl("user", result.user, "last-month");
+          user.querySelector("[data-handle]")!.textContent = "@" + result.user;
+          user.querySelector(".portrait span")!.textContent = result.user.slice(
+            0,
+            2,
           );
+          user.querySelector("img")!.src = avatarUrl(result.user);
+          links.unshift(user);
+        }
         const list = document.createElement("ul");
         list.setAttribute("aria-label", "Search suggestions");
         for (const a of links) {

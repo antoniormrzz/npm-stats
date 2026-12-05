@@ -1,5 +1,6 @@
 ---
 import RegistrySearch from "../components/RegistrySearch.astro";
+import SearchUser from "../components/SearchUser.astro";
 import Pagination from "../components/Pagination.astro";
 import Layout from "../layouts/Layout.astro";
 import { normalizeQuery, maxQueryLength } from "../domain/search";
@@ -37,12 +38,14 @@ else if (q) {
     <p>The exact package lookup is temporarily unavailable.</p>
   )}
   {user && (
-    <a class="search-user" href={detailUrl("user", user, period)}>
-      @{user} <small>User</small>
-    </a>
+    <ul class="search-users" aria-label="Matching user">
+      <li>
+        <SearchUser name={user} {period} />
+      </li>
+    </ul>
   )}
   {extraPackage && (
-    <a class="search-user" href={detailUrl("package", q, period)}>
+    <a class="search-exact-package" href={detailUrl("package", q, period)}>
       {q} <small>Exact package</small>
     </a>
   )}
