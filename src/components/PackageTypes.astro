@@ -29,7 +29,7 @@ const { name, version, manifest } = Astro.props;
         if (!response.ok) return;
         const { label, community, version } = await response.json();
         if (!this.isConnected) return;
-        this.dataset.verified = label === "Bundled types" ? "yes" : "no";
+        this.dataset.support = label;
         this.querySelector("[data-evidence]")!.textContent =
           label === "Unknown" ? "Types unknown" : label;
         if (community) {

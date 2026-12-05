@@ -48,7 +48,7 @@ export default function Install({
   const runCommand =
     cli.inferred === binary
       ? "npx " + name
-      : "npm exec --package=" + name + " -- " + binary;
+      : "npx --package=" + name + " -- " + binary;
   const [copied, setCopied] = useState("");
   useEffect(() => {
     if (!copied) return;
@@ -146,8 +146,8 @@ export default function Install({
         </button>
       </div>
       {cli.names.length > 0 && (
-        <details>
-          <summary>Run package CLI</summary>
+        <div className="cli-command">
+          <p>Package supports npx</p>
           {cli.names.length > 1 && (
             <label>
               Executable
@@ -176,7 +176,7 @@ export default function Install({
               )}
             </button>
           </div>
-        </details>
+        </div>
       )}
       <span
         role="status"

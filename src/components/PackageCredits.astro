@@ -16,6 +16,12 @@ const { author, authorHandle, publisher, service, maintainers, period } =
   Astro.props;
 const handle =
   !service && publisher && validName(publisher, "user") ? publisher : undefined;
+const characters = Array.from(author ?? "");
+const shortAuthor =
+  characters.length > 32 ? characters.slice(0, 31).join("") + "…" : author;
+const fullAuthor = shortAuthor === author ? undefined : author;
+const linkAuthor =
+  authorHandle && author && !/^(?:https?:\/\/|www\.)/i.test(author);
 const remaining = maintainers.filter((n) => n !== handle);
 const profile =
   handle &&
@@ -26,13 +32,21 @@ const profile =
 
 {(author || publisher || remaining.length > 0) && (
   <div class="byline credits">
-    {author && !authorHandle && <span>By {author}</span>}
+    {author && !linkAuthor && (
+      <span class="author-credit" title={fullAuthor}>
+        By {shortAuthor}
+      </span>
+    )}
     {handle && profile && (
       <span class="credit">
-        {author && !authorHandle ? "Publisher" : "By"}{" "}
+        {author && !linkAuthor ? "Publisher" : "By"}{" "}
         <a class="identity-link" href={profile} title={"@" + handle}>
           <Avatar name={handle} />
-          {authorHandle && author ? author : "@" + handle}
+          {linkAuthor ? (
+            <span title={fullAuthor}>{shortAuthor}</span>
+          ) : (
+            "@" + handle
+          )}
         </a>
       </span>
     )}

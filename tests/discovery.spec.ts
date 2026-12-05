@@ -66,15 +66,21 @@ test("shared type checks, accessible license and pinned release changes", async 
   await expect(page.locator("package-types [data-evidence]")).toHaveText(
     "Bundled types",
   );
+  await expect(page.locator(".ts-badge")).toHaveCSS(
+    "color",
+    "rgb(146, 203, 163)",
+  );
   await page.getByLabel("License: Apache-2.0").click();
   await expect(page.getByRole("tooltip")).toContainText(
     "Preserve required notices",
   );
   await expect(page.locator(".release-dates")).toContainText("2020-01-01");
-  await page.getByText("Run package CLI", { exact: true }).click();
+  await expect(
+    page.getByText("Package supports npx", { exact: true }),
+  ).toBeVisible();
   await page.getByLabel("Executable").selectOption("two");
   await expect(page.locator(".install")).toContainText(
-    "npm exec --package=" + pkg + " -- two",
+    "npx --package=" + pkg + " -- two",
   );
   await page.locator("#dependencies").scrollIntoViewIfNeeded();
   const timeline = page.getByRole("slider", { name: "Release timeline" });
@@ -123,6 +129,11 @@ test("shared type checks, accessible license and pinned release changes", async 
   await page.goto("/package/community-demo");
   await page.getByRole("button", { name: "TypeScript support" }).focus();
   await expect(page.getByRole("tooltip")).toContainText("Community types");
+  await expect(page.locator(".ts-badge")).toHaveCSS(
+    "color",
+    "rgb(139, 200, 196)",
+  );
+  await expect(page.getByText("Package supports npx")).toHaveCount(0);
   await expect(page.locator("package-types a")).toHaveAttribute(
     "href",
     "/package/%40types%2Fcommunity-demo",
@@ -399,4 +410,40 @@ test("the profile header links the handle to npm and the rank to its guide", asy
   await unknown.press("Enter");
   await expect(page).toHaveURL(/\/about#maintainer-tiers$/);
   await expect(page.locator(".tier-key li")).toHaveCount(7);
+});
+
+test("the docsify CLI byline is short plain text and its npx command is visible", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/package/docsify-cli");
+  const byline = page.locator(".byline");
+  const author = "https://github.com/docsifyjs/docsify-cli/graphs/contributors";
+  await expect(byline.locator(".author-credit")).toHaveText(
+    "By " + author.slice(0, 31) + "…",
+  );
+  await expect(byline.locator(".author-credit")).toHaveAttribute(
+    "title",
+    author,
+  );
+  await expect(byline.getByRole("link", { name: /https:/ })).toHaveCount(0);
+  await expect(
+    byline.getByRole("link", { name: "@sy-records" }),
+  ).toHaveAttribute("href", /user\/sy-records/);
+  await expect(page.locator(".cli-command code")).toHaveText("npx docsify-cli");
+  await expect(
+    page.getByRole("button", { name: "Copy run command" }),
+  ).toBeVisible();
+  await page.locator(".ts-badge").focus();
+  await expect(page.getByRole("tooltip")).toContainText(
+    "No declarations found",
+  );
+  await expect(page.locator(".ts-badge")).toHaveCSS(
+    "color",
+    "rgb(235, 163, 166)",
+  );
+  const reads = await (
+    await request.get("http://127.0.0.1:4391/requests")
+  ).json();
+  expect(reads["/%40types%2Fdocsify-cli/latest"]).toBeGreaterThan(0);
 });

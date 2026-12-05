@@ -441,6 +441,18 @@ td {
   color: var(--ink);
   border-radius: 8px;
 }
+.cli-command {
+  margin-block-start: 1rem;
+}
+.cli-command p {
+  margin: 0 0 0.4rem;
+  font-size: 0.875rem;
+  font-weight: 620;
+  color: var(--muted);
+}
+.cli-command label {
+  margin-block-end: 0.5rem;
+}
 .command code {
   overflow-wrap: anywhere;
 }
@@ -849,22 +861,27 @@ td {
 .release-dates time {
   margin-right: 0.7em;
 }
-.license-green {
+.license-green,
+package-types[data-support="Bundled types"] .ts-badge {
   color: #92cba3;
 }
-.license-teal {
+.license-teal,
+package-types[data-support="Community types"] .ts-badge {
   color: #8bc8c4;
 }
-.license-yellow {
+.license-yellow,
+package-types[data-support="Types for some entry points"] .ts-badge {
   color: #e1cb84;
 }
 .license-orange {
   color: #e3aa83;
 }
-.license-red {
+.license-red,
+package-types[data-support="No declarations found"] .ts-badge {
   color: #eba3a6;
 }
-.license-gray {
+.license-gray,
+.meta-row .ts-badge {
   color: var(--muted);
 }
 html {
@@ -1076,14 +1093,11 @@ package-types {
 .meta-row .ts-badge {
   width: 26px;
   padding: 0;
-  background: #25344a;
-  color: #bdd2ea;
+  background: var(--ground);
+  border-color: currentColor;
   cursor: help;
 }
-package-types[data-verified="yes"] .ts-badge {
-  background: #1b392a;
-  color: #a3d8b5;
-}
+
 .badge-flyout {
   display: none;
   position: absolute;
@@ -1122,6 +1136,11 @@ badge-tip:not([data-dismissed]):is(:hover, :focus-within) .badge-flyout {
   position: relative;
   gap: 0.3rem 0.7rem;
   line-height: 1.4;
+}
+.author-credit,
+.credit {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .credit,
 .identity-link {

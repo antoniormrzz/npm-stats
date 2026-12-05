@@ -77,6 +77,22 @@ const server = createServer(async (req, res) => {
       readme: "# " + name,
     });
   }
+  if (path === "/docsify-cli")
+    return send({
+      "dist-tags": { latest: "1.0.0" },
+      versions: {
+        "1.0.0": {
+          author: {
+            name: "https://github.com/docsifyjs/docsify-cli/graphs/contributors",
+            email: "publisher@example.org",
+          },
+          _npmUser: { name: "sy-records", email: "publisher@example.org" },
+          bin: { docsify: "./bin/docsify" },
+        },
+      },
+      maintainers: [{ name: "sy-records" }],
+      readme: "# docsify-cli",
+    });
   if (path === "/portrait-demo")
     return send({
       "dist-tags": { latest: "1.0.0" },
