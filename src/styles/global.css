@@ -513,11 +513,11 @@ td {
   color: var(--highlight);
 }
 .handle-prefix {
-  font-size: 0.65em;
+  font-size: 0.75em;
   font-weight: 550;
   letter-spacing: 0;
   margin-inline-end: 0.06em;
-  vertical-align: 0.07em;
+  vertical-align: 0.17em;
 }
 .summary {
   justify-content: space-between;
