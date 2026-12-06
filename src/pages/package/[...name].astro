@@ -11,7 +11,7 @@ import Failure from "../../components/Failure.astro";
 import PackageResources from "../../components/PackageResources.astro";
 import PackageCredits from "../../components/PackageCredits.astro";
 import Install from "../../components/Install";
-import Readme from "../../components/Readme";
+import { renderReadme } from "../../server/readme";
 import { periods, nameFromPath, periodOf, detailUrl } from "../../domain/packages";
 import {
   downloadsApi,
@@ -153,12 +153,7 @@ const description =
         aria-label="Package README"
       >
         {data.readme ? (
-          <Readme
-            {name}
-            text={data.readme}
-            repo={data.repo}
-            directory={data.directory}
-          />
+          <Fragment set:html={await renderReadme(name, data.version, data.readme, data.repo, data.directory)} />
         ) : data.home ? (
           <a {...linkAttributes(data.home)}>Visit homepage</a>
         ) : (
@@ -171,7 +166,7 @@ const description =
           {name}
           {period}
           initial={graph}
-          count={data.catalog.releases.length}
+          count={data.releaseCount}
           {unavailable}
           initialPre={includePre}
           initialFrom={selected ? from : undefined}

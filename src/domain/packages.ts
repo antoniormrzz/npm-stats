@@ -147,10 +147,12 @@ export function packageInfo(metadata: Metadata) {
       : credit?.name;
   const service = user?.trustedPublisher?.id;
   const { types, typings, main, type, exports, typesVersions } = manifest;
-  const dates = Object.keys(metadata.versions)
-    .map((v) => metadata.time?.[v])
-    .filter((d): d is string => !!d && Number.isFinite(Date.parse(d)))
-    .sort();
+  const firstPublished =
+    validDate(metadata.time?.created) ??
+    Object.keys(metadata.versions)
+      .map((v) => metadata.time?.[v])
+      .filter((d): d is string => !!d && Number.isFinite(Date.parse(d)))
+      .sort()[0];
   return {
     typeManifest: { types, typings, main, type, exports, typesVersions },
     description: [manifest.description, metadata.description]
@@ -159,7 +161,7 @@ export function packageInfo(metadata: Metadata) {
     funding: fundingLinks(manifest.funding),
     hooks: installHooks(manifest.scripts, manifest.gypfile),
     license: manifest.license,
-    firstPublished: validDate(metadata.time?.created) ?? dates[0],
+    firstPublished,
     published: validDate(metadata.time?.[version]),
     bin: manifest.bin,
     version,

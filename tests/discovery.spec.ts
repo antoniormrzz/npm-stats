@@ -503,3 +503,20 @@ test("a reader can verify pinned types on a cold server without fetching the ove
   expect(log["/" + name]).toBeUndefined();
   expect(log["/" + name + "/2.0.0"]).toBe(1);
 });
+
+test("an oversize full registry document falls back to bounded history and a pinned SEO overview", async ({
+  request,
+}) => {
+  const html = await request.get("/package/huge-manifest");
+  expect(html.ok()).toBe(true);
+  expect(await html.text()).toContain(
+    "Pinned overview survived the archive limit.",
+  );
+  const catalog = await (
+    await request.get("/api/releases?name=huge-manifest")
+  ).json();
+  expect(catalog.releases.map((r: { version: string }) => r.version)).toEqual([
+    "1.0.0",
+    "2.0.0",
+  ]);
+});

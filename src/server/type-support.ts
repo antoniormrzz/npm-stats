@@ -1,5 +1,5 @@
 import { createCache } from "./cache";
-import { bundledTypes } from "../domain/type-files";
+import { boundedText } from "./response-body";
 import { communityName, type TypeManifest } from "../domain/type-evidence";
 type Evidence = { label: string; community?: string; version?: string };
 const cached = createCache<Evidence>({
@@ -23,20 +23,7 @@ async function limitedJson(url: string, limit: number) {
     await res.body?.cancel();
     throw Error("Metadata unavailable");
   }
-  const reader = res.body.getReader(),
-    chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.length;
-    if (total > limit) {
-      await reader.cancel();
-      throw Error("Listing too large");
-    }
-    chunks.push(value);
-  }
-  return JSON.parse(Buffer.concat(chunks).toString());
+  return JSON.parse(await boundedText(res, limit));
 }
 export async function verifyTypes(
   name: string,
@@ -79,7 +66,7 @@ export async function verifyTypes(
               typeof f?.path === "string" && f.path.startsWith("/"),
           )
         )
-          label = bundledTypes(
+          label = (await import("../domain/type-files")).bundledTypes(
             name,
             manifest,
             listing.files.map((f: { path: string }) => f.path),

@@ -8,7 +8,7 @@ import Markdown from "react-markdown";
 import raw from "rehype-raw";
 import sanitize, { defaultSchema } from "rehype-sanitize";
 import slug from "rehype-slug";
-import prism from "rehype-prism-plus";
+import type prism from "rehype-prism-plus";
 import gfm from "remark-gfm";
 import "github-markdown-css/github-markdown-dark.css";
 import "../styles/readme.css";
@@ -28,11 +28,13 @@ export default function Readme({
   text,
   repo,
   directory,
+  highlight,
 }: {
   name: string;
   text: string;
   repo: string;
   directory: string;
+  highlight?: typeof prism;
 }) {
   return (
     <Markdown
@@ -41,7 +43,14 @@ export default function Readme({
         raw,
         slug,
         [sanitize, schema],
-        [prism, { ignoreMissing: true }],
+        ...(highlight
+          ? [
+              [highlight, { ignoreMissing: true }] as [
+                typeof prism,
+                { ignoreMissing: boolean },
+              ],
+            ]
+          : []),
       ]}
       components={{
         source: ({ node: _node, srcSet, ...props }) => (

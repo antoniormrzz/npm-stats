@@ -2,6 +2,7 @@ import { validName } from "../domain/packages";
 import type { Listing } from "../domain/listings";
 import { orderedPackages, userCandidate } from "../domain/search";
 import { Missing, registry, registryResponse } from "./npm";
+import { boundedText } from "./response-body";
 import { searchCache } from "./search-cache";
 
 type SearchPage = { total: number; packages: Listing[] };
@@ -32,7 +33,7 @@ async function hits(
   const response = await registryResponse(registry + "/-/v1/search?" + params, {
     signal,
   });
-  return response.json();
+  return JSON.parse(await boundedText(response, 1024 * 1024));
 }
 function searchPackages(q: string, page: number, signal: AbortSignal) {
   return pages.read(JSON.stringify([q, page]), signal, async (shared) => {

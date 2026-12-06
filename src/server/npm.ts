@@ -2,6 +2,8 @@ import { monthlyPortfolio } from "../domain/reach";
 import { maintainerCredit, type Listing } from "../domain/listings";
 import {
   releaseCatalog,
+  releaseIndex,
+  type Catalog,
   prerelease,
   declarations,
   releasePair,
@@ -13,6 +15,7 @@ import {
 import { retryAfterTime } from "../domain/retry";
 import { setTimeout as delay } from "node:timers/promises";
 import { limitFreshness } from "./freshness";
+import { BodyLimit, boundedText } from "./response-body";
 import { createCache } from "./cache";
 import {
   hasReadme,
@@ -68,12 +71,23 @@ export async function registryResponse(url: string, init: RequestInit) {
   if (!response.ok) throw new Error("npm returned " + response.status);
   return response;
 }
-async function json<T>(url: string, timeout = timeoutMs): Promise<T> {
+async function json<T>(
+  url: string,
+  timeout = timeoutMs,
+  max = 4 * 1024 * 1024,
+  headers?: HeadersInit,
+): Promise<T> {
   const response = await registryResponse(url, {
+    headers,
     signal: AbortSignal.timeout(timeout),
   });
-  return response.json() as Promise<T>;
+  return JSON.parse(await boundedText(response, max));
 }
+const readmeFiles = createCache<string | null>({
+  ttl: (value) => (value === null ? 30_000 : 86_400_000),
+  staleFor: 0,
+  bytes: { max: 2 * 1024 * 1024, size: (text) => 2 * (text?.length ?? 0) },
+});
 async function publishedReadme(name: string, version: string, filename = "") {
   const cdn =
     process.env.NPMSTATS_PACKAGE_CDN || "https://cdn.jsdelivr.net/npm";
@@ -84,48 +98,115 @@ async function publishedReadme(name: string, version: string, filename = "") {
   const file = /^readme(?:[.][a-z0-9]+)?$/i.test(filename)
     ? filename
     : "README.md";
+  const url =
+    cdn +
+    "/" +
+    pkg +
+    "@" +
+    encodeURIComponent(version) +
+    "/" +
+    encodeURIComponent(file);
   try {
-    const response = await fetch(
-      cdn +
-        "/" +
-        pkg +
-        "@" +
-        encodeURIComponent(version) +
-        "/" +
-        encodeURIComponent(file),
-      { signal: AbortSignal.timeout(5000) },
+    return (
+      (await readmeFiles(url, async () => {
+        const response = await registryResponse(url, {
+          signal: AbortSignal.timeout(5000),
+        }).catch((error) => {
+          if (error instanceof Missing) return null;
+          throw error;
+        });
+        if (!response) return null;
+        const text = await boundedText(response, 1024 * 1024);
+        return hasReadme(text) ? text : null;
+      })) ?? undefined
     );
-    if (!response.ok) return;
-    const text = await response.text();
-    if (hasReadme(text)) return text;
   } catch {
-    // The published file is optional. Registry metadata still renders on a CDN outage.
+    limitFreshness(0);
+    return undefined;
   }
+}
+
+// Retain the fields used by the timeline, dropping tarball metadata, scripts and
+// historical READMEs. The page needs the current graph without opening the timeline.
+function lazyCatalog(input: Metadata, index: Release[]) {
+  let projected: Metadata | undefined = input;
+  let built: Catalog;
+  return () => {
+    if (projected) {
+      built = releaseCatalog(projected, undefined, index);
+      projected = undefined;
+    }
+    return built;
+  };
 }
 function packageSummary(pack: Metadata) {
   const info = packageInfo(pack);
-  const catalog = releaseCatalog(pack);
+  const index = releaseIndex(pack);
   const current = declarations(pack.versions[info.version]);
+  const versions: Metadata["versions"] = Object.create(null);
+  let bytes = index.length * 160;
+  let getCatalog: () => Catalog;
   let initialGraph: ReleaseGraph | undefined;
-  if (!catalog.snapshots) {
-    const { selected, previous } = releasePair(
-      catalog.releases,
-      info.version,
-      prerelease(info.version),
-    );
-    initialGraph = releaseGraph(
-      selected,
-      current,
-      previous,
-      previous && declarations(pack.versions[previous.version]),
-    );
+  for (const r of index) {
+    const {
+      dependencies,
+      optionalDependencies,
+      peerDependencies,
+      peerDependenciesMeta,
+    } = pack.versions[r.version];
+    const projection = {
+      dependencies,
+      optionalDependencies,
+      peerDependencies,
+      peerDependenciesMeta,
+    };
+    bytes += 128 + JSON.stringify(projection).length * 2;
+    if (bytes > 512 * 1024) break;
+    versions[r.version] = projection;
   }
-  return { ...info, catalog, current, initialGraph };
+  if (bytes <= 512 * 1024) {
+    getCatalog = lazyCatalog({ versions, "dist-tags": {} }, index);
+  } else {
+    // Extremely repetitive archives can still fit the browser's deduplicated budget.
+    const catalog = releaseCatalog(pack, undefined, index);
+    getCatalog = () => catalog;
+    bytes = 2 * JSON.stringify(catalog).length;
+    if (!catalog.snapshots) {
+      const { selected, previous } = releasePair(
+        index,
+        info.version,
+        prerelease(info.version),
+      );
+      initialGraph = releaseGraph(
+        selected,
+        current,
+        previous,
+        previous && declarations(pack.versions[previous.version]),
+      );
+    }
+  }
+  return {
+    ...info,
+    getCatalog,
+    releaseCount: index.length,
+    current,
+    initialGraph,
+    retainedBytes:
+      bytes +
+      2 *
+        JSON.stringify({ ...info, readme: undefined, current, initialGraph })
+          .length,
+  };
 }
+
 const metadata = createCache<ReturnType<typeof packageSummary>>({
   ttl: 300_000,
   staleFor: 0,
   negativeFor: 30_000,
+  bytes: {
+    max: 8 * 1024 * 1024,
+    size: (v) => v.retainedBytes + 2 * (v.readme?.length ?? 0),
+  },
   invalidateOn: (error) => error instanceof Missing,
 });
 export const cachedMetadata = (name: string) =>
@@ -139,9 +220,43 @@ const ranges = createCache<ReturnType<typeof normalizeHistory>>({
 export function getPackageMetadata(name: string) {
   const key = encodeURIComponent(name);
   return metadata(key, async () => {
-    const pack = await json<Metadata>(registry + "/" + key);
+    const url = registry + "/" + key;
+    let pack: Metadata;
+    try {
+      pack = await json<Metadata>(url, timeoutMs, 16 * 1024 * 1024);
+    } catch (error) {
+      if (!(error instanceof BodyLimit)) throw error;
+      let compact: Metadata | undefined;
+      try {
+        compact = await json<Metadata>(url, timeoutMs, 16 * 1024 * 1024, {
+          Accept: "application/vnd.npm.install-v1+json",
+        });
+      } catch (error) {
+        if (!(error instanceof BodyLimit)) throw error;
+      }
+      const tag =
+        compact?.["dist-tags"].latest ||
+        compact?.["dist-tags"].beta ||
+        "latest";
+      const manifest = await json<Manifest & { version: string; name: string }>(
+        url + "/" + encodeURIComponent(tag),
+      );
+      if (
+        manifest.name !== name ||
+        (tag !== "latest" && manifest.version !== tag) ||
+        !manifest.version
+      )
+        throw Error("Invalid selected manifest");
+      pack = compact ?? {
+        "dist-tags": { latest: manifest.version },
+        versions: Object.create(null),
+      };
+      pack.versions[manifest.version] = manifest;
+    }
     const info = packageSummary(pack);
-    if (!info.readme)
+    if (info.readme && Buffer.byteLength(info.readme) > 1024 * 1024)
+      info.readme = undefined;
+    else if (!info.readme)
       info.readme = await publishedReadme(
         name,
         info.version,
@@ -160,6 +275,7 @@ export function getDownloads(name: string, period: Period) {
   return ranges(url, async () => normalizeHistory(await json(url), period));
 }
 export async function getPackage(name: string, period: Period) {
+  if (metadata.confirmedMissing(encodeURIComponent(name))) throw new Missing();
   const [info, history] = await Promise.all([
     getPackageMetadata(name),
     getDownloads(name, period).catch(() => {
@@ -178,7 +294,7 @@ type SearchResult = {
   }[];
 };
 const listings = createCache<Awaited<ReturnType<typeof listPackages>>>({
-  ttl: 300_000,
+  ttl: (v) => (v.entries.length ? 300_000 : 30_000),
   staleFor: 0,
   bytes: {
     max: 4 * 1024 * 1024,
@@ -202,6 +318,7 @@ const counts = createCache<Snapshot>({
   },
 });
 async function listPackages(name: string) {
+  const deadline = Date.now() + timeoutMs;
   const search = (from: number) => {
     const q = new URLSearchParams({
       text: "maintainer:" + name,
@@ -211,7 +328,10 @@ async function listPackages(name: string) {
       maintenance: "0.0",
       popularity: "1.0",
     });
-    return json<SearchResult>(registry + "/-/v1/search?" + q);
+    const remaining = deadline - Date.now();
+    if (remaining <= 0)
+      throw new TemporaryFailure("Maintainer listing timed out");
+    return json<SearchResult>(registry + "/-/v1/search?" + q, remaining);
   };
   const first = await search(0);
   const entries = new Map<string, Listing>();
@@ -241,8 +361,15 @@ async function listPackages(name: string) {
     }
   }
   collect(first);
-  for (let from = 250; from < first.total; from += 250)
-    collect(await search(from));
+  if (!Number.isSafeInteger(first.total) || first.total < 0)
+    throw Error("Invalid maintainer listing size");
+  for (let from = 250; from < first.total; from += 250) {
+    const batch = await search(from);
+    const before = entries.size;
+    collect(batch);
+    if (entries.size === before)
+      throw Error("Maintainer listing stopped advancing");
+  }
   return {
     entries: [...entries.values()],
     monthlyDownloads: monthlyPortfolio(monthly, first.total),
@@ -250,11 +377,12 @@ async function listPackages(name: string) {
   };
 }
 // Give a failed group one retry inside the original request deadline.
-async function pointGroup(url: string) {
+async function pointGroup(url: string, deadline: number) {
   type Result = Point | Record<string, Point | null>;
-  const deadline = Date.now() + timeoutMs;
+  const budget = deadline - Date.now();
+  if (budget <= 0) throw new TemporaryFailure("Download snapshot timed out");
   try {
-    return await json<Result>(url);
+    return await json<Result>(url, budget);
   } catch (error) {
     if (!(error instanceof TemporaryFailure || error instanceof TypeError))
       throw error;
@@ -275,6 +403,7 @@ type MeasuredGroup = { range?: Window; rows: Ranked[] };
 async function measureGroup(
   names: string[],
   period: Period,
+  deadline: number,
 ): Promise<MeasuredGroup> {
   const url =
     downloadsApi +
@@ -284,7 +413,7 @@ async function measureGroup(
     names.map(encodeURIComponent).join(",");
   let payload;
   try {
-    payload = await pointGroup(url);
+    payload = await pointGroup(url, deadline);
   } catch (error) {
     if (error instanceof Missing && names.length === 1) return { rows: [] };
     throw error;
@@ -323,6 +452,7 @@ async function snapshot(
   names: string[],
   period: Period,
 ): Promise<Snapshot> {
+  const deadline = Date.now() + timeoutMs;
   const saved = interrupted.get(key);
   interrupted.delete(key);
   const progress =
@@ -339,12 +469,22 @@ async function snapshot(
   for (let i = 0; i < remaining.length; i += 2) {
     const wave = await Promise.allSettled(
       remaining.slice(i, i + 2).map(async ({ group, index }) => {
-        measured.set(index, await measureGroup(group, period));
+        measured.set(index, await measureGroup(group, period, deadline));
       }),
     );
     const failure = wave.find((result) => result.status === "rejected");
     if (failure?.status === "rejected") {
-      if (measured.size && failure.reason instanceof TemporaryFailure) {
+      // Cap saved retry progress even for unusually long names or huge portfolios.
+      const retained =
+        2 * key.length +
+        [...measured.values()].reduce((n, g) => n + g.rows.length * 128, 0);
+      if (
+        measured.size &&
+        retained <= 128 * 1024 &&
+        (failure.reason instanceof TemporaryFailure ||
+          failure.reason instanceof TypeError ||
+          failure.reason?.name === "TimeoutError")
+      ) {
         interrupted.set(key, progress);
         if (interrupted.size > 16)
           interrupted.delete(interrupted.keys().next().value!);
@@ -373,7 +513,8 @@ async function snapshot(
 
 // One pinned manifest can supply a credit for multiple readers and periods.
 const releaseAuthors = createCache<Manifest["author"] | null>({
-  ttl: (value) => (value === null ? 60_000 : 86_400_000),
+  ttl: (value) => (value === null ? 30_000 : 86_400_000),
+  staleFor: 0,
 });
 async function displayName(
   handle: string,
@@ -388,8 +529,11 @@ async function displayName(
     encodeURIComponent(source.version);
   const author = await releaseAuthors(url, () =>
     json<Manifest>(url, 1200)
-      .then((manifest) => manifest.author)
-      .catch(() => null),
+      .then((manifest) => manifest.author ?? null)
+      .catch((error) => {
+        if (error instanceof Missing) return null;
+        throw error;
+      }),
   );
   return maintainerCredit(handle, source.email, author ?? undefined);
 }
@@ -441,7 +585,7 @@ export async function releaseSelection(
   from?: string,
 ) {
   const info = await getPackageMetadata(name),
-    catalog = info.catalog;
+    catalog = info.getCatalog();
   const { selected, previous: adjacent } = releasePair(
     catalog.releases,
     version,

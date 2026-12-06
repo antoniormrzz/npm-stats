@@ -20,8 +20,8 @@ export const GET: APIRoute = async ({ url }) => {
       );
       return Response.json(from === undefined ? graph : graph.diff);
     }
-    const { catalog } = await getPackageMetadata(name);
-    return Response.json(catalog);
+    const { getCatalog } = await getPackageMetadata(name);
+    return Response.json(getCatalog());
   } catch (e) {
     return new Response(null, { status: e instanceof Missing ? 404 : 502 });
   }

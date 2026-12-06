@@ -125,6 +125,9 @@ export function createCache<T>({
     }
   }
   return Object.assign(read, {
+    confirmedMissing(key: string) {
+      return (misses.get(key)?.expires ?? 0) > now();
+    },
     peek(key: string) {
       const entry = values.get(key);
       return entry && now() < entry.expires ? entry.value : undefined;

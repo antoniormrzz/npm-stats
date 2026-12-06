@@ -16,6 +16,7 @@ test("built server, metadata, sitemap, caching and registry errors", async ({
         pkg +
         '?period=last-month"',
       "language-js",
+      "token keyword",
       "raw.githubusercontent.com/demo/project/HEAD/media/demo.png",
       "npm install " + pkg,
     ])

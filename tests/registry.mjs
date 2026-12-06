@@ -77,6 +77,22 @@ const server = createServer(async (req, res) => {
       return send({ name: "@types/community-demo", version: "2.0.1" });
     return send({}, 404);
   }
+  if (path === "/huge-manifest") {
+    if (!req.headers.accept?.includes("install-v1"))
+      return send({ padding: "X".repeat(16 * 1024 * 1024) });
+    return send({
+      "dist-tags": { latest: "2.0.0" },
+      versions: { "1.0.0": {}, "2.0.0": {} },
+    });
+  }
+  if (path === "/huge-manifest/2.0.0")
+    return send({
+      name: "huge-manifest",
+      version: "2.0.0",
+      description: "Pinned overview survived the archive limit.",
+      readme: "# Version-pinned documentation",
+      dependencies: { dep: "^1" },
+    });
   if (path.startsWith("/archive-fixture")) {
     const [, name, version] = path.split("/");
     const manifest = (i) => ({
