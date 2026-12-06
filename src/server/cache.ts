@@ -1,3 +1,5 @@
+import { channel } from "node:diagnostics_channel";
+export const cacheEvents = channel("npmstats.cache");
 // Share cold reads and refreshes. Only completed values qualify for stale service.
 type CacheOptions<T> = {
   ttl?: number | ((value: T) => number);
@@ -22,6 +24,14 @@ export function createCache<T>({
   const read = async (key: string, load: () => Promise<T>): Promise<T> => {
     const entry = values.get(key);
     const time = now();
+    if (cacheEvents.hasSubscribers)
+      cacheEvents.publish(
+        entry && time < entry.expires
+          ? "hit"
+          : pending.has(key)
+            ? "joined"
+            : "miss",
+      );
     if (entry && time < entry.expires) return entry.value;
     const stale = entry && time < entry.expires + staleFor;
     if (entry && time < entry.retryAt) {
@@ -34,6 +44,7 @@ export function createCache<T>({
       request = Promise.resolve()
         .then(load)
         .then((value) => {
+          if (cacheEvents.hasSubscribers) cacheEvents.publish("write");
           values.delete(key);
           values.set(key, {
             value,

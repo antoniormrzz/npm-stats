@@ -20,6 +20,21 @@ const series = [
   { day: "2026-01-03", downloads: 30 },
 ];
 const server = createServer(async (req, res) => {
+  if (process.send) {
+    const end = res.end.bind(res);
+    res.end = (body, ...args) => {
+      process.send({
+        read: req.url,
+        browser: Boolean(req.headers.origin),
+        status: res.statusCode,
+        bytes:
+          typeof body === "string"
+            ? Buffer.byteLength(body)
+            : (body?.length ?? 0),
+      });
+      return end(body, ...args);
+    };
+  }
   const url = new URL(req.url, "http://localhost");
   const path = decodeURIComponent(url.pathname);
   res.setHeader("Content-Type", "application/json");
@@ -206,6 +221,22 @@ const server = createServer(async (req, res) => {
       });
     }
     const user = term.slice("maintainer:".length);
+    if (["bench-large", "bench-5000"].includes(user)) {
+      const total = user === "bench-large" ? 1072 : 5000;
+      const from = Number(url.searchParams.get("from"));
+      return send({
+        total,
+        objects: Array.from(
+          { length: Math.min(250, total - from) },
+          (_, i) => ({
+            package: {
+              name: (i + from < 29 ? "@bench/" : "") + user + "-" + (from + i),
+            },
+            downloads: { monthly: 100 },
+          }),
+        ),
+      });
+    }
     if (user === "ai" || user === "co-maintainer") {
       const maintainers = [
         { username: "ai", email: "author@example.org" },
@@ -471,4 +502,6 @@ const server = createServer(async (req, res) => {
 server.on("connect", (_req, socket) =>
   socket.end("HTTP/1.1 403 Forbidden\r\n\r\n"),
 );
-server.listen(4391, "127.0.0.1");
+server.listen(Number(process.env.FIXTURE_PORT ?? 4391), "127.0.0.1", () =>
+  process.send?.({ port: server.address().port }),
+);

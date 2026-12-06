@@ -1,3 +1,4 @@
+import { cacheEvents } from "./cache.ts";
 // One upstream request per key. An abandoned consumer cannot cancel another consumer's lookup.
 export function searchCache<T>(ttl: (value: T) => number) {
   const values = new Map<string, { value: T; expires: number }>();
@@ -19,6 +20,10 @@ export function searchCache<T>(ttl: (value: T) => number) {
   ) {
     signal.throwIfAborted();
     const cached = peek(key);
+    if (cacheEvents.hasSubscribers)
+      cacheEvents.publish(
+        cached !== undefined ? "hit" : pending.has(key) ? "joined" : "miss",
+      );
     if (cached !== undefined) return cached;
     let entry = pending.get(key);
     if (!entry) {
@@ -26,6 +31,7 @@ export function searchCache<T>(ttl: (value: T) => number) {
       const result = load(controller.signal)
         .then((value) => {
           controller.signal.throwIfAborted();
+          if (cacheEvents.hasSubscribers) cacheEvents.publish("write");
           values.set(key, { value, expires: Date.now() + ttl(value) });
           if (values.size > 256) values.delete(values.keys().next().value!);
           return value;
