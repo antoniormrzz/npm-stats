@@ -151,6 +151,12 @@ const server = createServer(async (req, res) => {
       ].map((name) => ({ name })),
       readme: "# Portraits",
     });
+  if (/^\/history-tool[^/]*\/2\.0\.0$/.test(path))
+    return send({
+      name: path.split("/")[1],
+      version: "2.0.0",
+      types: "index.d.ts",
+    });
   if (path.startsWith("/history-tool")) {
     const versions = {
       "1.0.0": { dependencies: { original: "^1" } },

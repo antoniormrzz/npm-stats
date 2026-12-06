@@ -252,12 +252,14 @@ test("compare packages on shared dates, and sort the maintainer listing by publi
 }) => {
   await page.goto("/package/demo");
   await page.getByRole("link", { name: "Compare packages" }).click();
-  await page.getByRole("textbox", { name: "Second package", exact: true }).fill("gap");
+  await page
+    .getByRole("textbox", { name: "Second package", exact: true })
+    .fill("gap");
   await page.getByRole("button", { name: "Compare", exact: true }).click();
   await expect(page.getByRole("img", { name: /demo and gap/ })).toBeVisible();
   await page.getByLabel("Measure").selectOption("growth");
   await page.getByRole("button", { name: "Compare", exact: true }).click();
-  await page.getByRole("button", {name:"Comparison values"}).click();
+  await page.getByRole("button", { name: "Comparison values" }).click();
   await expect(page.locator("tbody tr").nth(1)).toContainText("Unavailable");
   await page.goto("/user/sort-example");
   const profile = page
@@ -415,7 +417,10 @@ test("the profile header links the handle to npm and the rank to its guide", asy
   await expect(page.locator(".tier-key li")).toHaveCount(7);
 });
 
-test("a matched maintainer credit appears under the handle and is shared across periods", async ({page, request}) => {
+test("a matched maintainer credit appears under the handle and is shared across periods", async ({
+  page,
+  request,
+}) => {
   for (const period of ["last-month", "last-day"]) {
     await page.goto("/user/ai?period=" + period);
     const name = page.locator(".maintainer-name");
@@ -423,16 +428,24 @@ test("a matched maintainer credit appears under the handle and is shared across 
     const heading = (await page.locator(".maintainer h1").boundingBox())!;
     const subtitle = (await name.boundingBox())!;
     const avatar = (await page.locator(".maintainer .avatar").boundingBox())!;
-    const badge = (await page.locator(".maintainer .reach-shield").boundingBox())!;
+    const badge = (await page
+      .locator(".maintainer .reach-shield")
+      .boundingBox())!;
     expect(Math.abs(avatar.y - heading.y)).toBeLessThan(1);
-    expect(Math.abs(avatar.y + avatar.height - subtitle.y - subtitle.height)).toBeLessThan(1);
-    expect(Math.abs(badge.y + badge.height / 2 - heading.y - heading.height / 2)).toBeLessThan(1);
+    expect(
+      Math.abs(avatar.y + avatar.height - subtitle.y - subtitle.height),
+    ).toBeLessThan(1);
+    expect(
+      Math.abs(badge.y + badge.height / 2 - heading.y - heading.height / 2),
+    ).toBeLessThan(1);
     expect(subtitle.y).toBeGreaterThanOrEqual(heading.y + heading.height);
     expect(Math.abs(subtitle.x - heading.x)).toBeLessThan(1);
   }
   await page.goto("/user/co-maintainer");
   await expect(page.locator(".maintainer-name")).toHaveCount(0);
-  const log = await (await request.get("http://127.0.0.1:4391/requests")).json();
+  const log = await (
+    await request.get("http://127.0.0.1:4391/requests")
+  ).json();
   expect(log["/postcss/8.5.34"]).toBe(1);
   expect(log["/other/2.0.0"]).toBeUndefined();
 });
@@ -473,4 +486,20 @@ test("the docsify CLI byline is short plain text and its npx command is visible"
     await request.get("http://127.0.0.1:4391/requests")
   ).json();
   expect(reads["/%40types%2Fdocsify-cli/latest"]).toBeGreaterThan(0);
+});
+
+test("a reader can verify pinned types on a cold server without fetching the overview", async ({
+  request,
+}, info) => {
+  const name = "history-tool-cold-types-" + info.project.name;
+  const url = "/api/types?name=" + name + "&version=2.0.0";
+  for (let i = 0; i < 2; i++)
+    expect(await (await request.get(url)).json()).toEqual({
+      label: "Bundled types",
+    });
+  const log = await (
+    await request.get("http://127.0.0.1:4391/requests")
+  ).json();
+  expect(log["/" + name]).toBeUndefined();
+  expect(log["/" + name + "/2.0.0"]).toBe(1);
 });

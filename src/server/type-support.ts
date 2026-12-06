@@ -7,8 +7,10 @@ const cached = createCache<Evidence>({
     v.label === "Unknown"
       ? 60_000
       : v.label === "No declarations found"
-        ? 30 * 60_000
-        : 6 * 60 * 60_000,
+        ? 5 * 60_000
+        : v.community
+          ? 2 * 3_600_000
+          : 24 * 3_600_000,
   staleFor: 0,
 });
 async function limitedJson(url: string, limit: number) {
@@ -39,10 +41,28 @@ async function limitedJson(url: string, limit: number) {
 export async function verifyTypes(
   name: string,
   version: string,
-  manifest: TypeManifest,
+  knownManifest?: TypeManifest,
 ): Promise<Evidence> {
   return cached(name + "@" + version, async () => {
     try {
+      const registry =
+        process.env.NPMSTATS_REGISTRY || "https://registry.npmjs.org";
+      // An HTML cache hit or another isolate may never have loaded the overview.
+      const manifest =
+        knownManifest ??
+        (await limitedJson(
+          registry +
+            "/" +
+            encodeURIComponent(name) +
+            "/" +
+            encodeURIComponent(version),
+          512 * 1024,
+        ));
+      if (
+        !knownManifest &&
+        (manifest?.name !== name || manifest?.version !== version)
+      )
+        return { label: "Unknown" };
       const origin = process.env.NPMSTATS_FILE_INDEX || "https://unpkg.com";
       const pkg = name.split("/").map(encodeURIComponent).join("/");
       let label = "Unknown";
@@ -72,10 +92,7 @@ export async function verifyTypes(
       if (!name.startsWith("@types/")) {
         const community = communityName(name);
         const record = await limitedJson(
-          (process.env.NPMSTATS_REGISTRY || "https://registry.npmjs.org") +
-            "/" +
-            encodeURIComponent(community) +
-            "/latest",
+          registry + "/" + encodeURIComponent(community) + "/latest",
           256 * 1024,
         );
         if (
