@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { readJson } from "../client/history";
+import { cardHistory } from "../client/history";
 import { periods, type Period } from "../domain/packages";
 import { buckets, normalizeHistory, type Window } from "../domain/statistics";
 import StockPlot from "./StockPlot";
@@ -20,22 +20,25 @@ export default function CardStats({
   const [history, setHistory] = useState<ReturnType<
     typeof normalizeHistory
   > | null>();
-  const downloadWindow = range ? range.start + ":" + range.end : period;
+  const start = range?.start,
+    end = range?.end;
   useEffect(() => {
     const controller = new AbortController();
-    const url =
-      api +
-      "/downloads/range/" +
-      downloadWindow +
-      "/" +
-      encodeURIComponent(name);
-    void readJson(url, controller.signal)
-      .then((data) => setHistory(normalizeHistory(data, period)))
+    void cardHistory(
+      api,
+      name,
+      period,
+      start && end ? { start, end } : undefined,
+      controller.signal,
+    )
+      .then((data) => {
+        if (!controller.signal.aborted) setHistory(data);
+      })
       .catch(() => {
         if (!controller.signal.aborted) setHistory(null);
       });
     return () => controller.abort();
-  }, [api, name, period, downloadWindow]);
+  }, [api, name, period, start, end]);
 
   const total = count ?? history?.total;
   return (

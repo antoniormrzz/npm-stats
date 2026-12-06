@@ -1,11 +1,13 @@
+import { dailySeriesCache } from "./series-cache";
 import { retryAfterTime } from "../domain/retry";
 import {
   aggregateDays,
+  normalizeHistory,
   batches,
   shiftDate,
   type Window,
 } from "../domain/statistics";
-import type { Download } from "../domain/packages";
+import type { Download, Period } from "../domain/packages";
 
 const cooldown = new Map<string, number>();
 const retryBudgetMs = 45_000;
@@ -153,7 +155,44 @@ export async function readJson<T>(
   }
 }
 
-type Series = { downloads: Download[] };
+type Series = Window & { downloads: Download[] };
+const observed = dailySeriesCache();
+export async function cardHistory(
+  api: string,
+  name: string,
+  period: Period,
+  range: Window | undefined,
+  signal: AbortSignal,
+) {
+  const key = api + "/downloads/range/";
+  const pkg = encodeURIComponent(name);
+  if (!range)
+    return normalizeHistory(
+      await readJson(key + period + "/" + pkg, signal),
+      period,
+    );
+  const { rows, gaps } = observed.read(key + pkg, range);
+  for (const gap of gaps) {
+    const result = normalizeHistory(
+      await readJson(key + gap.start + ":" + gap.end + "/" + pkg, signal),
+      period,
+    );
+    observed.save(key + pkg, result.series);
+    if (
+      !rows.length &&
+      gaps.length === 1 &&
+      gap.start === range.start &&
+      gap.end === range.end
+    )
+      return result;
+    rows.push(
+      ...result.series.filter(
+        (row) => row.day >= gap.start && row.day <= gap.end,
+      ),
+    );
+  }
+  return normalizeHistory({ ...range, downloads: rows }, period);
+}
 export async function history(
   api: string,
   names: string[],
@@ -188,6 +227,13 @@ export async function history(
             if (row && !Array.isArray(row.downloads))
               throw Error("Invalid download history");
             series.push(row?.downloads ?? []);
+            if (row && row.start && row.end) {
+              const normalized = normalizeHistory(row, "last-year");
+              observed.save(
+                api + "/downloads/range/" + encodeURIComponent(name),
+                normalized.series,
+              );
+            }
           }
         }),
       );

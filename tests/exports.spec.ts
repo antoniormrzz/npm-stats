@@ -87,3 +87,26 @@ test("top 50 exports survive one failed group and use a fixed comparison cohort"
   );
   expect(recovered.map(([, calls]) => calls)).toEqual([1, 3]);
 });
+
+test("scrolling to a ranked package reuses the aggregate chart's daily rows", async ({
+  page,
+}, info) => {
+  const owner = "cohort-card-cache-" + info.project.name;
+  const singles: string[] = [];
+  await page.setViewportSize({ width: 390, height: 600 });
+  page.on("request", (req) => {
+    const path = decodeURIComponent(new URL(req.url()).pathname);
+    if (
+      path.includes("/downloads/range/") &&
+      path.includes(owner) &&
+      !path.includes(",")
+    )
+      singles.push(path);
+  });
+  await page.goto("/user/" + owner + "?period=last-month&sort=downloads");
+  await expect(page.locator(".market .stock-plot")).toBeVisible();
+  const card = page.locator(".listing li").first();
+  await card.scrollIntoViewIfNeeded();
+  await expect(card.locator(".card-stock-plot")).toBeVisible();
+  expect(singles).toEqual([]);
+});
