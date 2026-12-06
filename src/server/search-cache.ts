@@ -1,8 +1,19 @@
 import { pendingForRequest } from "./freshness.ts";
 import { cacheEvents } from "./cache.ts";
 // One upstream request per key. An abandoned consumer cannot cancel another consumer's lookup.
-export function searchCache<T>(ttl: (value: T) => number) {
-  const values = new Map<string, { value: T; expires: number }>();
+export function searchCache<T>(
+  ttl: (value: T) => number,
+  byteBudget = 1024 * 1024,
+) {
+  const values = new Map<
+    string,
+    { value: T; expires: number; bytes: number }
+  >();
+  let retained = 0;
+  function remove(key: string) {
+    retained -= values.get(key)?.bytes ?? 0;
+    values.delete(key);
+  }
   type Pending = {
     controller: AbortController;
     result: Promise<T>;
@@ -13,7 +24,7 @@ export function searchCache<T>(ttl: (value: T) => number) {
   function peek(key: string) {
     const entry = values.get(key);
     if (entry && entry.expires > Date.now()) return entry.value;
-    values.delete(key);
+    remove(key);
   }
   async function read(
     key: string,
@@ -34,9 +45,15 @@ export function searchCache<T>(ttl: (value: T) => number) {
       const result = load(controller.signal)
         .then((value) => {
           controller.signal.throwIfAborted();
-          if (cacheEvents.hasSubscribers) cacheEvents.publish("write");
-          values.set(key, { value, expires: Date.now() + ttl(value) });
-          if (values.size > 256) values.delete(values.keys().next().value!);
+          const bytes = 2 * (key.length + JSON.stringify(value).length) + 64;
+          remove(key);
+          if (bytes <= byteBudget) {
+            if (cacheEvents.hasSubscribers) cacheEvents.publish("write");
+            values.set(key, { value, expires: Date.now() + ttl(value), bytes });
+            retained += bytes;
+            while (values.size > 256 || retained > byteBudget)
+              remove(values.keys().next().value!);
+          }
           return value;
         })
         .finally(() => {

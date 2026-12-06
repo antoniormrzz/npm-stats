@@ -46,3 +46,17 @@ test("cancelling one reader preserves shared work, cancelling all allows immedia
   assert.equal(cache.peek("query"), "new");
   assert.equal(calls, 2);
 });
+
+test("large search descriptions cannot exhaust the shared result cache", async () => {
+  const cache = searchCache<string>(() => 300000, 100);
+  const signal = new AbortController().signal;
+  await cache.read("a", signal, async () => "alpha");
+  await cache.read("b", signal, async () => "beta");
+  assert.equal(cache.peek("a"), undefined);
+  assert.equal(cache.peek("b"), "beta");
+  assert.equal(
+    await cache.read("big", signal, async () => "x".repeat(100)),
+    "x".repeat(100),
+  );
+  assert.equal(cache.peek("big"), undefined);
+});
