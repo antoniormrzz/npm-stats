@@ -41,6 +41,9 @@ export function dailySeriesCache(now = Date.now) {
         gaps.push(gap);
       }
     }
+    // An alternating series of missing days must not cause hundreds of fetches.
+    // Re-read one bounded window if filling it selectively needs over three reads.
+    if (gaps.length > 3) return { rows: [], gaps: [range] };
     return { rows, gaps };
   }
   return { read, save };

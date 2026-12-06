@@ -78,6 +78,13 @@ test("a server-rendered card count stays visible while history retries", async (
       ? route.fulfill({ status: 502, body: "" })
       : route.fulfill({ json: history });
   });
+  // This card must exercise its own retry even when the cohort chart loads first.
+  await page.route(/\/downloads\/range\/[^/]+\/item-[^/]*,/, async (route) => {
+    const response = await route.fetch();
+    const series = await response.json();
+    delete series["item-0"];
+    await route.fulfill({ json: series });
+  });
   await page.goto("/user/many?period=last-week");
   const card = page.locator(".listing li").first();
   await expect(card.locator(".card-downloads")).toHaveText(

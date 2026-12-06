@@ -21,3 +21,13 @@ test("reuse only covered dates from the correct package until their own deadline
   time += 3_600_000;
   assert.deepEqual(cache.read("one", range).rows, [rows[0]]);
 });
+
+test("fragmented coverage needs at most one recovery request for the full window", () => {
+  const cache = dailySeriesCache();
+  cache.save(
+    "x",
+    [2, 4, 6, 8].map((n) => ({ day: "2026-12-0" + n, downloads: n })),
+  );
+  const range = { start: "2026-12-01", end: "2026-12-09" };
+  assert.deepEqual(cache.read("x", range), { rows: [], gaps: [range] });
+});

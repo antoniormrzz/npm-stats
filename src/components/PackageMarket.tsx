@@ -34,11 +34,29 @@ export default function PackageMarket({
     [attempt, retry] = useState(0);
   const seriesSlot = useRef<HTMLDivElement>(null);
   const loadingHeight = useRef(0);
+  const usageExpires = useRef(0);
   const names = useMemo(() => [name], [name]);
   function chooseSource(cdnSelected: boolean) {
     loadingHeight.current = seriesSlot.current?.offsetHeight ?? 0;
+    if (cdnSelected && Date.now() >= usageExpires.current) setUsage(undefined);
     setCdn(cdnSelected);
   }
+  useEffect(() => {
+    if (!cdn || !usage) return;
+    function check() {
+      if (!document.hidden && Date.now() >= usageExpires.current)
+        setUsage(undefined);
+    }
+    const timer = setTimeout(
+      check,
+      Math.max(0, usageExpires.current - Date.now()),
+    );
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [cdn, usage]);
   useEffect(() => {
     if (!cdn || usage) return;
     const ctrl = new AbortController();
@@ -54,7 +72,13 @@ export default function PackageMarket({
       ctrl.signal,
     )
       .then((payload) => {
-        if (!ctrl.signal.aborted) setUsage(cdnHistory(payload, period));
+        if (ctrl.signal.aborted) return;
+        const history = cdnHistory(payload, period);
+        usageExpires.current =
+          Date.now() +
+          (period === "last-day" || period === "last-week" ? 1 : 2) * 3_600_000;
+        fail(false);
+        setUsage(history);
       })
       .catch(() => {
         if (!ctrl.signal.aborted) fail(true);
