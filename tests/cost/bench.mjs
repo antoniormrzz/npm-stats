@@ -126,8 +126,29 @@ try {
   );
   await stats(app.child, 121 * 60_000);
   await sample("expired portfolio", () => get("/user/bench-large"));
+  await restart();
   await sample("cold type API", () =>
     get("/api/types?name=history-tool&version=2.0.0"),
+  );
+  await sample("warm type API", () =>
+    get("/api/types?name=history-tool&version=2.0.0"),
+  );
+  await sample("cold catalog", () => get("/api/releases?name=history-tool"));
+  await sample("warm catalog", () => get("/api/releases?name=history-tool"));
+  await restart();
+  await sample("scoped-only maintainer", () => get("/user/scoped"));
+  await sample("first incomplete statistics", () =>
+    get("/package/outage-503-bench"),
+  );
+  await sample("statistics recovery", () => get("/package/outage-503-bench"));
+  await sample("missing package", () => get("/package/absent", 404));
+  await sample("repeat miss", () => get("/package/absent", 404));
+  for (const period of ["last-day", "last-week", "last-month", "last-year"])
+    await sample("package " + period, () =>
+      get("/package/demo?period=" + period),
+    );
+  await sample("human then PNG", () =>
+    get("/share/package.png?name=demo&period=last-month"),
   );
   browser = await chromium.launch({
     channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
@@ -150,6 +171,11 @@ try {
       await card.scrollIntoViewIfNeeded();
       await settle();
     }
+  });
+  await sample("view counts", async () => {
+    await page.getByRole("button", { name: "View counts" }).first().click();
+    await page.keyboard.press("Escape");
+    await settle();
   });
   await sample("CSV click", async () => {
     await page.getByRole("link", { name: /Export top/ }).click();

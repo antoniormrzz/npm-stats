@@ -1,5 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
+import { channel } from "node:diagnostics_channel";
+const refreshEvents = channel("npmstats.refresh");
+
 type Lifetime = { waitUntil(work: Promise<unknown>): void };
 type Scope = {
   until: number;
@@ -26,6 +29,7 @@ export function limitFreshness(until: number) {
 }
 export function finishRefresh(work: Promise<unknown>) {
   const settled = work.catch(() => {});
+  if (refreshEvents.hasSubscribers) refreshEvents.publish(settled);
   scope.getStore()?.lifetime?.waitUntil(settled);
 }
 // Completed data can cross Worker invocations. Promises tied to upstream I/O cannot.

@@ -2,6 +2,11 @@
 import { createServer } from "node:http";
 import { channel } from "node:diagnostics_channel";
 import { handler } from "../../dist/server/entry.mjs";
+const refreshes = new Set();
+channel("npmstats.refresh").subscribe((work) => {
+  refreshes.add(work);
+  work.finally(() => refreshes.delete(work));
+});
 const cache = { hit: 0, miss: 0, joined: 0, write: 0 };
 channel("npmstats.cache").subscribe((event) => cache[event]++);
 let dynamic = 0,
@@ -20,7 +25,8 @@ server.listen(0, "127.0.0.1", () =>
 const now = Date.now.bind(Date);
 let offset = 0;
 Date.now = () => now() + offset;
-process.on("message", ({ advance = 0 }) => {
+process.on("message", async ({ advance = 0 }) => {
+  await Promise.all(refreshes);
   offset += advance;
   const cpu = process.cpuUsage();
   process.send({
