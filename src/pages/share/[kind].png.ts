@@ -19,7 +19,6 @@ export const GET: APIRoute = async ({ params, url }) => {
     return new Response(new Uint8Array(bytes), {
       headers: {
         "Content-Type": "image/png",
-        "Cache-Control": "public, max-age=600, stale-while-revalidate=3600",
       },
     });
   } catch (error) {

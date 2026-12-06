@@ -6,6 +6,9 @@ import { getPackage, getUser, Missing } from "./npm";
 
 const images = createCache<Buffer>({
   capacity: 64,
+  ttl: 300_000,
+  staleFor: 0,
+  bytes: { max: 2 * 1024 * 1024, size: (v) => v.byteLength },
   invalidateOn: (error) => error instanceof Missing,
 });
 const compact = new Intl.NumberFormat("en-US", {

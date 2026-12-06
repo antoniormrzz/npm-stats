@@ -82,3 +82,20 @@ test("both app cards and footer links fit the homepage without hiding overflow",
     }
   }
 });
+
+test("only successful public representations can enter a shared response cache", async ({
+  request,
+}) => {
+  const path = "/package/demo?period=last-month";
+  expect((await request.get(path)).headers()["cache-control"]).toMatch(
+    /s-maxage=[1-9]/,
+  );
+  for (const response of [
+    await request.get(path, { headers: { Cookie: "session=test" } }),
+    await request.get(path + "&noise=test"),
+    await request.get(path + "&period=last-week"),
+    await request.get("/package/absent"),
+    await request.get("/api/search?q=demo"),
+  ])
+    expect(response.headers()["cache-control"]).toContain("no-store");
+});

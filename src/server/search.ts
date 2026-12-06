@@ -9,7 +9,7 @@ type RegistryHits = {
   total: number;
   objects: { package: Listing & { maintainers?: { username: string }[] } }[];
 };
-const ttl = (found: boolean) => (found ? 600_000 : 30_000);
+const ttl = (found: boolean) => (found ? 300_000 : 30_000);
 const pages = searchCache<SearchPage>((page) => ttl(page.total > 0));
 const users = searchCache<string | null>((user) => ttl(user !== null));
 const packages = searchCache<boolean>(ttl);

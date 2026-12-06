@@ -1,29 +1,61 @@
 import { channel } from "node:diagnostics_channel";
+import {
+  finishRefresh,
+  limitFreshness,
+  measureFreshness,
+  pendingForRequest,
+} from "./freshness.ts";
 export const cacheEvents = channel("npmstats.cache");
-// Share cold reads and refreshes. Only completed values qualify for stale service.
 type CacheOptions<T> = {
-  ttl?: number | ((value: T) => number);
+  ttl?: number | ((value: T, key: string) => number);
   capacity?: number;
   now?: () => number;
   staleFor?: number;
   retryDelay?: number;
+  negativeFor?: number;
   invalidateOn?: (error: unknown) => boolean;
+  bytes?: { max: number; size: (value: T) => number };
 };
-
 export function createCache<T>({
   ttl = 600_000,
   capacity = 256,
-  now = Date.now,
+  now = () => Date.now(),
   staleFor = 3_600_000,
   retryDelay = 30_000,
   invalidateOn,
+  negativeFor = 0,
+  bytes,
 }: CacheOptions<T> = {}) {
-  type Entry = { value: T; expires: number; retryAt: number; error?: unknown };
-  const values = new Map<string, Entry>();
-  const pending = new Map<string, Promise<T>>();
-  const read = async (key: string, load: () => Promise<T>): Promise<T> => {
-    const entry = values.get(key);
-    const time = now();
+  type Entry = {
+    value: T;
+    expires: number;
+    size: number;
+    retryAt: number;
+    error?: unknown;
+  };
+  const values = new Map<string, Entry>(),
+    shared = new Map<string, Promise<Entry>>(),
+    id = Symbol();
+  const misses = new Map<string, { expires: number; error: unknown }>();
+  let used = 0;
+  function remove(key: string) {
+    used -= values.get(key)?.size ?? 0;
+    values.delete(key);
+  }
+  function take(entry: Entry) {
+    limitFreshness(entry.expires);
+    return entry.value;
+  }
+  async function read(key: string, load: () => Promise<T>): Promise<T> {
+    const pending = pendingForRequest(id, shared);
+    const entry = values.get(key),
+      time = now();
+    const miss = misses.get(key);
+    if (miss && time < miss.expires) {
+      limitFreshness(miss.expires);
+      throw miss.error;
+    }
+    misses.delete(key);
     if (cacheEvents.hasSubscribers)
       cacheEvents.publish(
         entry && time < entry.expires
@@ -32,32 +64,47 @@ export function createCache<T>({
             ? "joined"
             : "miss",
       );
-    if (entry && time < entry.expires) return entry.value;
+    if (entry && time < entry.expires) return take(entry);
     const stale = entry && time < entry.expires + staleFor;
     if (entry && time < entry.retryAt) {
-      if (stale) return entry.value;
+      if (stale) return take(entry);
+      limitFreshness(0);
       throw entry.error;
     }
-
     let request = pending.get(key);
     if (!request) {
-      request = Promise.resolve()
-        .then(load)
-        .then((value) => {
-          if (cacheEvents.hasSubscribers) cacheEvents.publish("write");
-          values.delete(key);
-          values.set(key, {
+      request = measureFreshness(load)
+        .then(({ value, until }) => {
+          const size = bytes ? bytes.size(value) + 2 * key.length : 0;
+          const fresh: Entry = {
             value,
-            expires: now() + (typeof ttl === "function" ? ttl(value) : ttl),
+            expires: Math.min(
+              until,
+              time + (typeof ttl === "function" ? ttl(value, key) : ttl),
+            ),
+            size,
             retryAt: 0,
-          });
-          if (values.size > capacity)
-            values.delete(values.keys().next().value!);
-          return value;
+          };
+          misses.delete(key);
+          remove(key);
+          if ((!bytes || size <= bytes.max) && fresh.expires > now()) {
+            used += size;
+            values.set(key, fresh);
+            if (cacheEvents.hasSubscribers) cacheEvents.publish("write");
+            while (values.size > capacity || (bytes && used > bytes.max))
+              remove(values.keys().next().value!);
+          }
+          return fresh;
         })
-        .catch((error: unknown) => {
-          if (invalidateOn?.(error)) values.delete(key);
-          else if (entry) {
+        .catch((error) => {
+          if (invalidateOn?.(error)) {
+            remove(key);
+            if (negativeFor) {
+              misses.set(key, { expires: now() + negativeFor, error });
+              if (misses.size > capacity)
+                misses.delete(misses.keys().next().value!);
+            }
+          } else if (entry) {
             entry.retryAt = now() + retryDelay;
             entry.error = error;
           }
@@ -67,17 +114,20 @@ export function createCache<T>({
       pending.set(key, request);
     }
     if (stale) {
-      void request.catch(() => {});
-      return entry.value;
+      finishRefresh(request);
+      return take(entry);
     }
-    return request;
-  };
+    try {
+      return take(await request);
+    } catch (error) {
+      limitFreshness(0);
+      throw error;
+    }
+  }
   return Object.assign(read, {
     peek(key: string) {
       const entry = values.get(key);
-      return entry && now() < entry.expires + staleFor
-        ? entry.value
-        : undefined;
+      return entry && now() < entry.expires ? entry.value : undefined;
     },
   });
 }

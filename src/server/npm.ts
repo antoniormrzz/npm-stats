@@ -12,6 +12,7 @@ import {
 } from "../domain/releases";
 import { retryAfterTime } from "../domain/retry";
 import { setTimeout as delay } from "node:timers/promises";
+import { limitFreshness } from "./freshness";
 import { createCache } from "./cache";
 import {
   hasReadme,
@@ -47,6 +48,7 @@ export async function registryResponse(url: string, init: RequestInit) {
   if ((retryAfter.get(origin) ?? 0) > Date.now())
     throw new RateLimit("Upstream rate limit");
   const response = await fetch(url, init);
+  if (!response.ok) await response.body?.cancel();
   if (
     response.status === 429 ||
     (response.status === 503 && response.headers.has("Retry-After"))
@@ -121,11 +123,19 @@ function packageSummary(pack: Metadata) {
   return { ...info, catalog, current, initialGraph };
 }
 const metadata = createCache<ReturnType<typeof packageSummary>>({
+  ttl: 300_000,
+  staleFor: 0,
+  negativeFor: 30_000,
   invalidateOn: (error) => error instanceof Missing,
 });
 export const cachedMetadata = (name: string) =>
   metadata.peek(encodeURIComponent(name));
-const ranges = createCache<ReturnType<typeof normalizeHistory>>();
+const periodTtl = (period: string) =>
+  period === "last-day" || period === "last-week" ? 3_600_000 : 7_200_000;
+const ranges = createCache<ReturnType<typeof normalizeHistory>>({
+  ttl: (_, url) => periodTtl(new URL(url).pathname.split("/")[3]),
+  bytes: { max: 4 * 1024 * 1024, size: (h) => 128 + h.series.length * 96 },
+});
 export function getPackageMetadata(name: string) {
   const key = encodeURIComponent(name);
   return metadata(key, async () => {
@@ -152,7 +162,10 @@ export function getDownloads(name: string, period: Period) {
 export async function getPackage(name: string, period: Period) {
   const [info, history] = await Promise.all([
     getPackageMetadata(name),
-    getDownloads(name, period).catch(() => undefined),
+    getDownloads(name, period).catch(() => {
+      limitFreshness(0);
+      return undefined;
+    }),
   ]);
   return { ...info, history };
 }
@@ -164,9 +177,30 @@ type SearchResult = {
     downloads?: { monthly?: number };
   }[];
 };
-const listings = createCache<Awaited<ReturnType<typeof listPackages>>>();
+const listings = createCache<Awaited<ReturnType<typeof listPackages>>>({
+  ttl: 300_000,
+  staleFor: 0,
+  bytes: {
+    max: 4 * 1024 * 1024,
+    size: (v) =>
+      v.entries.reduce(
+        (n, e) =>
+          n +
+          128 +
+          2 *
+            (e.name.length + (e.version?.length ?? 0) + (e.date?.length ?? 0)),
+        0,
+      ),
+  },
+});
 type Snapshot = { ranked: Ranked[]; range?: Window; total: number };
-const counts = createCache<Snapshot>();
+const counts = createCache<Snapshot>({
+  ttl: (_, key) => periodTtl(key.split("|", 1)[0]),
+  bytes: {
+    max: 4 * 1024 * 1024,
+    size: (v) => v.ranked.reduce((n, r) => n + 96 + 2 * r.name.length, 0),
+  },
+});
 async function listPackages(name: string) {
   const search = (from: number) => {
     const q = new URLSearchParams({
@@ -374,7 +408,7 @@ export async function getUser(
   if (!packages.length) throw new Missing();
   const eligible = names.filter((n) => !n.startsWith("@"));
   // A changed package listing invalidates the snapshot independently of its TTL.
-  const key = JSON.stringify([name, period, eligible]);
+  const key = period + "|" + JSON.stringify([name, eligible]);
   const [stats, credit] = await Promise.all([
     counts(key, () => snapshot(key, eligible, period)).catch(() => undefined),
     includeDisplayName
@@ -395,7 +429,11 @@ export async function getUser(
   };
 }
 
-const oldReleases = createCache<ReleaseSnapshot>();
+const oldReleases = createCache<ReleaseSnapshot>({
+  ttl: 86_400_000,
+  staleFor: 0,
+  bytes: { max: 2 * 1024 * 1024, size: (v) => JSON.stringify(v).length * 2 },
+});
 export async function releaseSelection(
   name: string,
   version: string,
