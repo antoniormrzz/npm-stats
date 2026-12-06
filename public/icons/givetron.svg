@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Givetron GT folder">
+  <rect x="13" y="13" width="230" height="230" rx="52" fill="#191d18"/>
+  <path d="M61 43H142Q147 43 151 39L158 32Q160 30 165 30H195Q226 30 226 61V195Q226 226 195 226H61Q30 226 30 195V74Q30 43 61 43Z" fill="none" stroke="#dad74d" stroke-width="5"/>
+  <path d="M110 94c-6-6-13-9-23-9-20 0-30 14-30 39v10c0 25 11 39 32 39 10 0 19-2 26-6v-34H94m41-44h62m-31 1v82" fill="none" stroke="#f4f2ea" stroke-width="14" stroke-linecap="square" stroke-linejoin="round"/>
+</svg>

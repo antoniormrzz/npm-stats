@@ -12,7 +12,7 @@ import PackageResources from "../../components/PackageResources.astro";
 import PackageCredits from "../../components/PackageCredits.astro";
 import Install from "../../components/Install";
 import Readme from "../../components/Readme";
-import { nameFromPath, periodOf, detailUrl } from "../../domain/packages";
+import { periods, nameFromPath, periodOf, detailUrl } from "../../domain/packages";
 import {
   downloadsApi,
   getPackage,
@@ -50,19 +50,11 @@ if (selected && data)
   }
 const history = data?.history;
 const title = data
-  ? "npm Download Statistics for " +
-    name +
-    " | Install " +
-    name +
-    " as dev dependency or globally"
+  ? `npm Download Statistics for ${name} · ${periods[period]} | npmstats`
   : "Package unavailable | npmstats";
 const description =
   data?.description ||
-  "Discover detailed npm download statistics and insights for Package " +
-    name +
-    ". Learn how to install and remove Package " +
-    name +
-    " using npm, Yarn, pnpm, Bun, and Deno.";
+  `View ${periods[period].toLowerCase()} npm downloads, release history, dependencies, and install commands for ${name}.`;
 ---
 
 <Layout

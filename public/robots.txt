@@ -1,4 +1,4 @@
-User-Agent: *
-Allow: /
+User-agent: *
+Disallow: /search/resolve
 
 Sitemap: https://www.npmstats.info/sitemap.xml

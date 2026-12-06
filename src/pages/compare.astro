@@ -7,7 +7,7 @@ import {
 import ComparisonForm from "../components/ComparisonForm.astro";
 import "../styles/comparison.css";
 import Layout from "../layouts/Layout.astro";
-import { periodOf, validName, detailUrl } from "../domain/packages";
+import { periods, periodOf, validName, detailUrl } from "../domain/packages";
 import { compareDownloads } from "../domain/comparison";
 import { getDownloads, Missing } from "../server/npm";
 const query = Astro.url.searchParams;
@@ -50,6 +50,10 @@ else if (names.length >= 2) {
       : 404;
 }
 const hasErrors = errors.some(Boolean);
+const canonicalQuery = new URLSearchParams();
+names.forEach((name, index) => canonicalQuery.set(keys[index], name));
+if (period !== "last-month") canonicalQuery.set("period", period);
+if (growth) canonicalQuery.set("mode", "growth");
 const rows = result?.rows ?? [];
 const values = rows.flatMap((r) =>
   r.values.filter((v): v is number => v !== null),
@@ -84,7 +88,11 @@ const label = (n: number) =>
       ? names.join(" vs ") + " · npm download comparison"
       : "Compare npm downloads"
   }
-  canonical={Astro.url.pathname + Astro.url.search}
+  description={result
+    ? `Compare ${periods[period].toLowerCase()} npm download ${growth ? "growth" : "counts"} for ${names.join(", ")}.`
+    : "Compare download counts and growth for up to five npm packages over the same dates."}
+  noindex={hasErrors || names.length === 1}
+  canonical={canonicalQuery.size ? "/compare?" + canonicalQuery : "/compare"}
 >
   <h1 class="comparison-title">Compare packages</h1>
   {hasErrors && <ComparisonForm {names} {errors} {period} {growth} />}

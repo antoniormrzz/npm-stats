@@ -30,6 +30,8 @@ else if (q) {
 
 <Layout
   title={q ? q + " · Registry search | npmstats" : "Registry search | npmstats"}
+  description="Search npm for packages, keywords, and maintainer profiles."
+  noindex={Boolean(q)}
   canonical={q ? url(page) : "/search"}
 >
   <h1>Search the registry</h1>

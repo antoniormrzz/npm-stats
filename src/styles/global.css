@@ -192,6 +192,69 @@ h2 {
 h3 {
   font-size: 1.1rem;
 }
+main:has(> .hero) {
+  padding-block: clamp(1rem, 3vh, 2.5rem);
+}
+.search-panel.panel {
+  padding-block: clamp(1rem, 2vh, 1.5rem);
+  margin-top: 1rem;
+}
+body:has(main > .hero) footer .bar {
+  min-height: 3.5rem;
+}
+.footer-apps {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 0 1.1rem;
+}
+.footer-apps a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.app-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .8rem;
+  margin-top: 1rem;
+}
+.app-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .85rem;
+  padding: .85rem 1rem;
+  color: var(--ink);
+  background: var(--deep);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+.app-card:hover, .app-card:focus-visible {
+  background: var(--paper);
+  border-color: var(--accent);
+}
+.app-card strong, .app-card small {
+  display: block;
+}
+.app-card small {
+  color: var(--muted);
+  line-height: 1.4;
+}
+.app-card svg {
+  width: 1rem;
+  color: var(--accent);
+}
+@media (max-width: 40rem) {
+  main:has(> .hero) { padding-block: 1rem; }
+  .search-panel .examples { gap: .4rem; }
+  .app-cards { grid-template-columns: 1fr; }
+}
+@media (min-width: 60rem) and (max-height: 44rem) {
+  .hero h1 br { display: none; }
+  .hero h1 em { margin-inline-start: .15em; }
+}
 .hero {
   position: relative;
   overflow: hidden;
@@ -199,10 +262,10 @@ h3 {
   border-radius: 20px;
   background: var(--deep);
   color: var(--ink);
-  padding: clamp(2rem, 6vw, 4.75rem);
+  padding: clamp(1.35rem, 3.4vh, 2.8rem) clamp(1.3rem, 4vw, 3.4rem);
 }
 .hero h1 {
-  font-size: clamp(2.45rem, 5.8vw, 4.75rem);
+  font-size: clamp(2.35rem, min(5.8vw, 8vh), 4.75rem);
   line-height: 1.02;
 }
 .hero em {
@@ -217,7 +280,7 @@ h3 {
   max-width: 34rem;
   font-size: clamp(1rem, 1.6vw, 1.15rem);
   color: #a5afbf;
-  margin: 1.4rem 0 0;
+  margin: .8rem 0 0;
 }
 .hero-art {
   position: absolute;

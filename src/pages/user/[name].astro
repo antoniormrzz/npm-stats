@@ -18,6 +18,7 @@ import {
   pageOf,
   pageItems,
   periodOf,
+  periods,
   detailUrl,
 } from "../../domain/packages";
 import { downloadsApi, getUser, Missing } from "../../server/npm";
@@ -42,12 +43,9 @@ const packages = pageItems(
   page,
 );
 const title = data
-  ? "User " + name + "'s npm Packages & Download Stats | npm stats info"
+  ? `@${name} · ${periods[period]} npm downloads${page > 1 ? " · Page " + page : ""} | npmstats`
   : "User unavailable | npmstats";
-const description =
-  "View comprehensive npm download statistics and package information for User " +
-  name +
-  ". Analyze trends, track popular npm packages, and access detailed usage insights. Get installation and removal instructions for npm, Yarn, and pnpm.";
+const description = `Explore ${periods[period].toLowerCase()} download counts, trends, and top npm packages maintained by @${name}.`;
 ---
 
 <Layout

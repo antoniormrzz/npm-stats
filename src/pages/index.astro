@@ -1,10 +1,20 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { detailUrl } from "../domain/packages";
+import { apps } from "../data/apps";
+import { linkAttributes } from "../domain/links";
+import { ArrowUpRightIcon } from "@heroicons/react/20/solid";
 import RegistrySearch from "../components/RegistrySearch.astro";
+const siteData = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "npmstats",
+  url: Astro.site!.href,
+});
 ---
 
 <Layout>
+  <script type="application/ld+json" is:inline set:html={siteData} />
   <section class="hero">
     <div class="hero-art" aria-hidden="true">
       {[
@@ -21,8 +31,7 @@ import RegistrySearch from "../components/RegistrySearch.astro";
         <em>download statistics.</em>
       </h1>
       <p>
-        Look up a package or maintainer to see download history, release
-        details, and install commands.
+        Find download trends, releases, and dependencies for npm packages.
       </p>
     </div>
   </section>
@@ -30,7 +39,7 @@ import RegistrySearch from "../components/RegistrySearch.astro";
     <h2 id="search-title">Search the registry</h2>
     <RegistrySearch id="home-suggestions" />
     <div class="examples">
-      <span>Try a package</span>
+      <span>Try</span>
       {["react", "typescript", "vite"].map((name) => (
         <a href={detailUrl("package", name, "last-month")}>
           {name} <span aria-hidden="true">↗</span>
@@ -46,4 +55,13 @@ import RegistrySearch from "../components/RegistrySearch.astro";
       </a>
     </div>
   </section>
+  <aside class="app-cards" aria-label="More apps by Antonio Ramirez">
+    {apps.map(({ name, href, icon, description }) => (
+      <a class="app-card" {...linkAttributes(href)} rel="noopener sponsored">
+        <img src={icon} width="48" height="48" alt="" />
+        <span><strong>{name}</strong><small>{description}</small></span>
+        <ArrowUpRightIcon aria-hidden="true" />
+      </a>
+    ))}
+  </aside>
 </Layout>

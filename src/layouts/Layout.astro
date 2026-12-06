@@ -1,7 +1,9 @@
 ---
 import "@fontsource-variable/inter";
+import latinFont from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import "../styles/global.css";
-import { newTabDescriptionId } from "../domain/links";
+import { apps } from "../data/apps";
+import { linkAttributes, newTabDescriptionId } from "../domain/links";
 import NavLinks from "../components/NavLinks.astro";
 import ShareMeta, { type ShareDetails } from "../components/ShareMeta.astro";
 import RegistrySearch from "../components/RegistrySearch.astro";
@@ -15,11 +17,13 @@ interface Props {
   description?: string;
   canonical?: string;
   share?: ShareDetails;
+  noindex?: boolean;
 }
 const {
-  title = "npm Download Statistics & Trends | Track npm Packages & Users",
-  description = "Explore npm download statistics, trends, and insights. Search for any npm package or user. Get installation and removal instructions for npm, Yarn, and pnpm, including dev dependencies and global packages.",
-  canonical = Astro.url.pathname,
+  title = "npmstats · npm package and maintainer download statistics",
+  description = "Explore npm download trends by package or maintainer. Compare packages, inspect dependencies across releases, and export download counts.",
+  canonical = Astro.url.pathname.replace(/\/+$/, "") || "/",
+  noindex = false,
   share,
 } = Astro.props;
 const analytics = import.meta.env.PROD && process.env.GOOGLE_ANALYTICS_ID;
@@ -30,13 +34,14 @@ const analytics = import.meta.env.PROD && process.env.GOOGLE_ANALYTICS_ID;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin="anonymous" href={latinFont} />
     <title>{title}</title>
     <meta name="description" content={description} />
     {share && (Astro.response.status ?? 200) < 400 && (
       <ShareMeta {...share} {canonical} />
     )}
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
-    {(Astro.response.status ?? 200) < 400 ? (
+    {!noindex && (Astro.response.status ?? 200) < 400 ? (
       <link rel="canonical" href={new URL(canonical, Astro.site)} />
     ) : (
       <meta name="robots" content="noindex" />
@@ -116,6 +121,11 @@ const analytics = import.meta.env.PROD && process.env.GOOGLE_ANALYTICS_ID;
           Made by{" "}
           <a href="/user/antoniormrzz?period=last-month">Antonio Ramirez</a>
         </span>
+        <nav class="footer-apps" aria-label="More apps by Antonio Ramirez">
+          {apps.map(({ name, href }) => (
+            <a {...linkAttributes(href)}>{name}</a>
+          ))}
+        </nav>
       </div>
     </footer>
   </body>
