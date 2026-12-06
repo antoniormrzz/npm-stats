@@ -6,7 +6,23 @@ export default defineConfig({
   site: "https://www.npmstats.info",
   output: "server",
   adapter: node({ mode: "standalone" }),
-  integrations: [react()],
+  session: false,
+  integrations: [
+    react(),
+    {
+      name: "public-pages",
+      hooks: {
+        "astro:route:setup": ({ route }) => {
+          if (
+            process.env.NPMSTATS_PRERENDER_PUBLIC === "1" &&
+            /^src\/pages\/(index|about|sponsor)\.astro$/.test(route.component)
+          ) {
+            route.prerender = true;
+          }
+        },
+      },
+    },
+  ],
   // npm ci replaces node_modules. Keep the running dev server's browser modules.
   vite: { cacheDir: ".astro/vite" },
   devToolbar: { enabled: false },

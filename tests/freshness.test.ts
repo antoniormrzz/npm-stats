@@ -82,3 +82,83 @@ test("only confirmed misses are reusable and a newly published package is visibl
   );
   assert.equal(await lookup("x", async () => "published"), "published");
 });
+
+test("decoded source limits also apply to streamed bodies without a length", async () => {
+  const { BodyLimit, boundedText } =
+    await import("../src/server/response-body.ts");
+  let cancelled = false;
+  const response = new Response(
+    new ReadableStream({
+      pull(c) {
+        c.enqueue(new Uint8Array(8));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    }),
+  );
+  await assert.rejects(boundedText(response, 8), BodyLimit);
+  assert.equal(cancelled, true);
+  assert.equal(await boundedText(new Response("💚"), 4), "💚");
+});
+
+test("edge responses share identical query permutations while expiries, cookies, errors, and unknown inputs bypass storage", async () => {
+  const { publicResponse } = await import("../src/server/edge-cache.ts");
+  const stored = new Map<string, Response>();
+  const pending: Promise<unknown>[] = [];
+  const edge = {
+    store: {
+      async match(key: RequestInfo | URL) {
+        return stored.get((key as Request).url)?.clone();
+      },
+      async put(key: RequestInfo | URL, value: Response) {
+        stored.set((key as Request).url, value);
+      },
+    },
+    waitUntil(p: Promise<unknown>) {
+      pending.push(p);
+    },
+  };
+  let runs = 0;
+  const render = async () => ({
+    value: new Response(String(++runs)),
+    until: Date.now() + 23_000,
+  });
+  const request = (q: string, headers = {}) =>
+    new Request("https://site.test/user/ai?" + q, { headers });
+  const first = await publicResponse(
+    request("sort=name&period=last-week"),
+    render,
+    edge,
+  );
+  assert.match(first.headers.get("cache-control")!, /s-maxage=2[23]$/);
+  await Promise.all(pending);
+  assert.equal(
+    await (
+      await publicResponse(request("period=last-week&sort=name"), render, edge)
+    ).text(),
+    "1",
+  );
+  for (const req of [
+    request("noise=1"),
+    request("sort=nonexistent"),
+    request("period=last-week&sort=name", { Cookie: "x" }),
+  ]) {
+    assert.equal(
+      (await publicResponse(req, render, edge)).headers.get("cache-control"),
+      "no-store",
+    );
+  }
+  for (const args of [
+    { value: new Response("bad", { status: 502 }), until: Infinity },
+    { value: new Response("stale"), until: 0 },
+  ]) {
+    assert.equal(
+      (
+        await publicResponse(request("page=2"), async () => args, edge)
+      ).headers.get("cache-control"),
+      "no-store",
+    );
+  }
+  assert.equal(stored.size, 1);
+});
