@@ -43,6 +43,12 @@ function label(
 const ink = "#eef2fa",
   muted = "#a4b3c8",
   blue = "#8ebaf1";
+function logo(x: number, y: number, size: number) {
+  return brand.replace(
+    "<svg ",
+    `<svg x="${x}" y="${y}" width="${size}" height="${size}" `,
+  );
+}
 function trend(values: number[]) {
   if (!values.length) return "";
   const max = Math.max(...values, 1);
@@ -72,49 +78,50 @@ async function card(kind: Kind, name: string, period: Period) {
       getPreviewVersion(name),
       getDownloads(name, period).catch(() => undefined),
     ]);
+    if (history?.total == null) return;
     return {
-      total: history?.total,
+      total: history.total,
       info: "Version " + shorten(version, 48),
-      end: history?.range.end,
-      graphic:
-        history?.total != null
-          ? trend(history.series.map((row) => row.downloads))
-          : "",
+      end: history.range.end,
+      graphic: trend(history.series.map((row) => row.downloads)),
     };
   }
   const user = await getUser(name, period, 1);
-  const ranked = user.stats?.ranked ?? [];
+  if (!user.stats?.ranked.length) return;
+  const ranked = user.stats.ranked;
   const top = ranked.slice(0, 3);
-  const graphic = top.length
-    ? label("TOP PACKAGES", 658, 302, 18, muted, 650) +
-      top
-        .map((p, i) => {
-          const y = 345 + 57 * i;
-          const width = (470 * p.downloads) / (top[0].downloads || 1);
-          return (
-            label(shorten(p.name, 25), 658, y, 21, ink, 600) +
-            `<text x="1128" y="${y}" font-size="20" text-anchor="end" fill="${muted}">${compact.format(p.downloads)}</text>
+  const graphic =
+    label("TOP PACKAGES", 658, 302, 18, muted, 650) +
+    top
+      .map((p, i) => {
+        const y = 345 + 57 * i;
+        const width = (470 * p.downloads) / (top[0].downloads || 1);
+        return (
+          label(shorten(p.name, 25), 658, y, 21, ink, 600) +
+          `<text x="1128" y="${y}" font-size="20" text-anchor="end" fill="${muted}">${compact.format(p.downloads)}</text>
       <rect x="658" y="${y + 10}" width="470" height="5" rx="2.5" fill="#283344"/>
       <rect x="658" y="${y + 10}" width="${width}" height="5" rx="2.5" fill="${blue}"/>`
-          );
-        })
-        .join("")
-    : "";
+        );
+      })
+      .join("");
   return {
-    total: ranked.length ? user.stats?.total : null,
+    total: user.stats.total,
     info:
       user.count.toLocaleString("en-US") +
       " maintained · " +
       ranked.length.toLocaleString("en-US") +
       " measured",
-    end: user.stats?.range?.end,
+    end: user.stats.range?.end,
     graphic,
   };
 }
 
 export function shareImage(kind: Kind, name: string, period: Period) {
   return images(kind + "/" + name + "/" + period, async () => {
-    const { total, info, end, graphic } = await card(kind, name, period);
+    const stats = await card(kind, name, period).catch((error) => {
+      if (error instanceof Missing) throw error;
+      return undefined;
+    });
     const handle = (kind === "user" ? "@" : "") + name;
     const display = shorten(handle, 36);
     const size = Math.min(80, Math.floor(1040 / (display.length * 0.85)));
@@ -124,16 +131,29 @@ export function shareImage(kind: Kind, name: string, period: Period) {
         <linearGradient id="area" x2="0%" y2="100%"><stop stop-color="#709fd0" stop-opacity=".35"/><stop offset="1" stop-color="#709fd0" stop-opacity=".03"/></linearGradient>
       </defs>
       <rect width="1200" height="630" fill="url(#bg)"/>
-      <g transform="translate(64 48)">${brand.replace("<svg ", '<svg width="50" height="50" ')}</g>
+      ${logo(64, 48, 50)}
       ${label("npmstats", 128, 86, 36, ink, 700)}
       <text x="1136" y="80" text-anchor="end" font-size="22" font-weight="600" fill="${muted}">${kind === "user" ? "MAINTAINER" : "PACKAGE"}</text>
       ${label(display, 64, 211, size, ink, 700)}
       <path d="M64 251h1072M64 513h1072" stroke="#364252"/>
-      ${label(periods[period].toUpperCase() + " NPM DOWNLOADS", 64, 311, 20, muted, 650)}
-      ${label(total == null ? "Unavailable" : compact.format(total), 60, 425, total == null ? 50 : 92, ink, 700)}
-      ${graphic}
-      ${label(info, 64, 574, 24, muted)}
-      <text x="1136" y="574" text-anchor="end" font-size="22" fill="${muted}">${end ? "Through " + escape(end) : "npmstats.info"}</text>
+      ${
+        stats
+          ? label(
+              periods[period].toUpperCase() + " NPM DOWNLOADS",
+              64,
+              311,
+              20,
+              muted,
+              650,
+            ) +
+            label(compact.format(stats.total), 60, 425, 92, ink, 700) +
+            stats.graphic
+          : label("Explore package", 64, 363, 64, ink, 700) +
+            label("download trends.", 64, 438, 64, ink, 700) +
+            logo(828, 286, 190)
+      }
+      ${label(stats?.info ?? "Compare npm packages and follow maintainers.", 64, 574, 24, muted)}
+      <text x="1136" y="574" text-anchor="end" font-size="22" fill="${muted}">${stats?.end ? "Through " + escape(stats.end) : "npmstats.info"}</text>
     </svg>`;
     const { Resvg } = await import("@cf-wasm/resvg");
     const renderer = await Resvg.async(svg, {

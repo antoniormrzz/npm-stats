@@ -321,6 +321,36 @@ test("counts preserve the chart layout, scroll and keyboard focus", async ({
   expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
 });
 
+test("the active maintainer tooltip paints over the resource icons", async ({
+  page,
+}) => {
+  await page.goto("/package/vite");
+  const avatar = page.locator(".person").first();
+  await avatar.hover();
+  const tip = avatar.locator("small");
+  await expect(tip).toBeVisible();
+  // Include the click-through tooltip in the browser's paint-order hit test.
+  const topmost = await tip.evaluate((label) => {
+    label.style.pointerEvents = "auto";
+    const rect = label.getBoundingClientRect();
+    for (const icon of document.querySelectorAll(".resource-links i")) {
+      const bounds = icon.getBoundingClientRect();
+      const left = Math.max(bounds.left, rect.left),
+        right = Math.min(bounds.right, rect.right);
+      const top = Math.max(bounds.top, rect.top),
+        bottom = Math.min(bounds.bottom, rect.bottom);
+      if (left < right && top < bottom) {
+        return (
+          document.elementFromPoint((left + right) / 2, (top + bottom) / 2) ===
+          label
+        );
+      }
+    }
+    throw new Error("The fixture must overlap a resource icon");
+  });
+  expect(topmost).toBe(true);
+});
+
 test("linked author, five avatar overflow, resource icons and focusable license terms", async ({
   page,
 }) => {

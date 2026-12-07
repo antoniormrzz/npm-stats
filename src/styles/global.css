@@ -1205,6 +1205,9 @@ badge-tip:not([data-dismissed]):is(:hover, :focus-within) .badge-flyout {
   gap: 0;
   isolation: isolate;
 }
+.avatar-stack:has(.person:is(:hover, :focus-visible)) {
+  z-index: 1;
+}
 .portrait {
   display: inline-grid;
   place-items: center;

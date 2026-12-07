@@ -1,6 +1,38 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
+test("share images use a branded invitation when download data is missing", async ({
+  request,
+}) => {
+  for (const path of [
+    "/share/user.png?name=badcounts",
+    "/share/user.png?name=scoped",
+    "/share/package.png?name=gap",
+    "/share/package.png?name=unavailable",
+  ]) {
+    const image = await request.get(path);
+    expect(image.status(), path).toBe(200);
+    const png = sharp(await image.body());
+    expect(await png.metadata()).toMatchObject({
+      width: 1200,
+      height: 630,
+      format: "png",
+    });
+    const pixels = await png
+      .extract({ left: 600, top: 251, width: 600, height: 262 })
+      .removeAlpha()
+      .raw()
+      .toBuffer();
+    // Look for the light top face of the npmstats cube in the right panel.
+    let logoPixels = 0;
+    for (let i = 0; i < pixels.length; i += 3) {
+      if (pixels[i] === 189 && pixels[i + 1] === 202 && pixels[i + 2] === 221)
+        logoPixels++;
+    }
+    expect(logoPixels, path).toBeGreaterThan(1000);
+  }
+});
+
 test("social crawlers find period-specific images in the initial HTML", async ({
   browser,
   baseURL,
