@@ -13,14 +13,14 @@ import {
   type Snapshot as ReleaseSnapshot,
 } from "../domain/releases";
 import { retryAfterTime } from "../domain/retry";
-import { setTimeout as delay } from "node:timers/promises";
+import { createHash } from "node:crypto";
+import { sharedPortfolio } from "./portfolio-cache";
 import { limitFreshness } from "./freshness";
 import { BodyLimit, boundedText } from "./response-body";
 import { createCache } from "./cache";
 import {
   hasReadme,
   packageInfo,
-  pageItems,
   validName,
   type Metadata,
   type Manifest,
@@ -274,6 +274,29 @@ export function getDownloads(name: string, period: Period) {
     encodeURIComponent(name);
   return ranges(url, async () => normalizeHistory(await json(url), period));
 }
+const versions = createCache<string>({
+  ttl: 300_000,
+  staleFor: 0,
+  negativeFor: 30_000,
+  invalidateOn: (error) => error instanceof Missing,
+});
+export async function getPreviewVersion(name: string) {
+  const key = encodeURIComponent(name);
+  if (metadata.confirmedMissing(key)) throw new Missing();
+  const known = metadata.peek(key);
+  if (known) return known.version;
+  return versions(key, async () => {
+    const tags = await json<Record<string, string>>(
+      registry + "/-/package/" + key + "/dist-tags",
+      timeoutMs,
+      256 * 1024,
+    );
+    const version = tags.latest || tags.beta;
+    if (typeof version !== "string" || !version)
+      throw Error("Missing published version");
+    return version;
+  });
+}
 export async function getPackage(name: string, period: Period) {
   if (metadata.confirmedMissing(encodeURIComponent(name))) throw new Missing();
   const [info, history] = await Promise.all([
@@ -293,8 +316,10 @@ type SearchResult = {
     downloads?: { monthly?: number };
   }[];
 };
-const listings = createCache<Awaited<ReturnType<typeof listPackages>>>({
-  ttl: (v) => (v.entries.length ? 300_000 : 30_000),
+type Portfolio = Awaited<ReturnType<typeof listPackages>>;
+const listingTtl = (v: Portfolio) => (v.entries.length ? 300_000 : 30_000);
+const listings = createCache<Awaited<ReturnType<typeof portfolio>>>({
+  ttl: listingTtl,
   staleFor: 0,
   bytes: {
     max: 4 * 1024 * 1024,
@@ -302,7 +327,7 @@ const listings = createCache<Awaited<ReturnType<typeof listPackages>>>({
       v.entries.reduce(
         (n, e) =>
           n +
-          128 +
+          144 +
           2 *
             (e.name.length + (e.version?.length ?? 0) + (e.date?.length ?? 0)),
         0,
@@ -376,6 +401,30 @@ async function listPackages(name: string) {
     creditSource,
   };
 }
+const fingerprint = (value: string) =>
+  createHash("sha256").update(value).digest("hex");
+const portfolioNamespace = fingerprint(
+  JSON.stringify([registry, downloadsApi]),
+);
+async function portfolio(name: string) {
+  const result = await sharedPortfolio(
+    "/list/" + portfolioNamespace + "/" + encodeURIComponent(name),
+    listingTtl,
+    () => listPackages(name),
+  );
+  const eligible = result.entries
+    .map((row) => row.name)
+    .filter((name) => !name.startsWith("@"));
+  return {
+    ...result,
+    eligibleCount: eligible.length,
+    groups: batches(eligible),
+    // A completed total survives reordering. Interrupted batches are identified
+    // by index, so resuming those requires the original npm listing order.
+    membership: fingerprint(JSON.stringify(eligible.toSorted())),
+    batchOrder: fingerprint(JSON.stringify(eligible)),
+  };
+}
 // Give a failed group one retry inside the original request deadline.
 async function pointGroup(url: string, deadline: number) {
   type Result = Point | Record<string, Point | null>;
@@ -391,7 +440,7 @@ async function pointGroup(url: string, deadline: number) {
       // npm sometimes sends Retry-After: 0. Give the limited group a short pause.
       const wait = Math.max(500, retryAt - Date.now());
       if (Date.now() + wait >= deadline) throw error;
-      await delay(wait);
+      await new Promise((resolve) => setTimeout(resolve, wait));
     }
     const remaining = deadline - Date.now();
     if (remaining <= 0) throw error;
@@ -449,7 +498,7 @@ const interrupted = new Map<
 >();
 async function snapshot(
   key: string,
-  names: string[],
+  groups: string[][],
   period: Period,
 ): Promise<Snapshot> {
   const deadline = Date.now() + timeoutMs;
@@ -463,7 +512,7 @@ async function snapshot(
           measured: new Map<number, MeasuredGroup>(),
         };
   const { measured } = progress;
-  const remaining = batches(names)
+  const remaining = groups
     .map((group, index) => ({ group, index }))
     .filter(({ index }) => !measured.has(index));
   for (let i = 0; i < remaining.length; i += 2) {
@@ -477,7 +526,11 @@ async function snapshot(
       // Cap saved retry progress even for unusually long names or huge portfolios.
       const retained =
         2 * key.length +
-        [...measured.values()].reduce((n, g) => n + g.rows.length * 128, 0);
+        [...measured.values()].reduce(
+          (n, g) =>
+            n + g.rows.reduce((size, r) => size + 96 + 2 * r.name.length, 0),
+          0,
+        );
       if (
         measured.size &&
         retained <= 128 * 1024 &&
@@ -543,33 +596,43 @@ export async function getUser(
   page: number,
   { includeDisplayName = false } = {},
 ) {
-  if (!page) throw new Missing();
-  const { entries, monthlyDownloads, creditSource } = await listings(name, () =>
-    listPackages(name),
-  );
-  const names = entries.map((e) => e.name);
-  const packages = pageItems(names, page);
-  if (!packages.length) throw new Missing();
-  const eligible = names.filter((n) => !n.startsWith("@"));
-  // A changed package listing invalidates the snapshot independently of its TTL.
-  const key = period + "|" + JSON.stringify([name, eligible]);
+  if (!Number.isSafeInteger(page) || page < 1) throw new Missing();
+  const {
+    entries,
+    monthlyDownloads,
+    creditSource,
+    groups,
+    eligibleCount,
+    membership,
+    batchOrder,
+  } = await listings(name, () => portfolio(name));
+  const pages = Math.ceil(entries.length / 10);
+  if (page > pages) throw new Missing();
+  const key = period + "|" + membership;
   const [stats, credit] = await Promise.all([
-    counts(key, () => snapshot(key, eligible, period)).catch(() => undefined),
+    counts(key, () => {
+      const load = () => snapshot(period + "|" + batchOrder, groups, period);
+      return groups.length > 1
+        ? sharedPortfolio(
+            "/counts/" + portfolioNamespace + "/" + period + "/" + membership,
+            () => periodTtl(period),
+            load,
+          )
+        : load();
+    }).catch(() => undefined),
     includeDisplayName
       ? displayName(name, creditSource).catch(() => undefined)
       : undefined,
   ]);
   return {
-    packages,
     entries,
-    names,
     monthlyDownloads,
     displayName: credit,
-    count: names.length,
-    pages: Math.ceil(names.length / 10),
+    count: entries.length,
+    pages,
     stats,
-    scoped: names.length - eligible.length,
-    unknown: eligible.length - (stats?.ranked.length ?? 0),
+    scoped: entries.length - eligibleCount,
+    unknown: eligibleCount - (stats?.ranked.length ?? 0),
   };
 }
 

@@ -17,6 +17,7 @@ export const periodOf = (value: string | null): Period =>
   value && Object.hasOwn(periods, value) ? (value as Period) : "last-month";
 
 export function validName(name: string, kind: Kind) {
+  if (name.length > 214) return false;
   const segment = /^[\w~-][\w.~-]*$/;
   const parts = name.split("/");
   if (kind === "package" && parts.length === 2 && parts[0].startsWith("@"))

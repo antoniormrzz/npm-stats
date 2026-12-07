@@ -2,10 +2,11 @@
 import assert from "node:assert/strict";
 import { fork } from "node:child_process";
 import { once } from "node:events";
-import { readFile, readdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
-import { unstable_dev } from "wrangler";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import sharp from "sharp";
 
 const registry = fork(new URL("./registry.mjs", import.meta.url), [], {
@@ -16,21 +17,40 @@ const reads = [];
 registry.on("message", (m) => {
   if (m.read) reads.push(m.read);
 });
+const persistence = await mkdtemp(join(tmpdir(), "npmstats-cache-"));
 let worker;
 try {
   const [{ port }] = await once(registry, "message");
   const api = "http://127.0.0.1:" + port;
-  worker = await unstable_dev("dist-worker/server/entry.mjs", {
-    config: "dist-worker/server/wrangler.json",
-    local: true,
-    persist: false,
-    port: 0,
-    experimental: {
-      disableExperimentalWarning: true,
-      watch: false,
-      disableDevRegistry: true,
+  const directory = resolve("dist-worker/server");
+  const config = JSON.parse(
+    await readFile(join(directory, "wrangler.json"), "utf8"),
+  );
+  const files = (await readdir(directory, { recursive: true })).filter(
+    (f) =>
+      f !== config.main && !f.startsWith(".") && /\.(?:m?js|wasm)$/.test(f),
+  );
+  const modules = await Promise.all(
+    [config.main, ...files].map(async (file) => ({
+      path: join(directory, file),
+      type: file.endsWith(".wasm") ? "CompiledWasm" : "ESModule",
+      contents: await readFile(join(directory, file)),
+    })),
+  );
+  const options = convertV4MiniflareOptions({
+    name: config.name,
+    compatibilityDate: config.compatibility_date,
+    compatibilityFlags: config.compatibility_flags,
+    resourcePersistencePath: persistence,
+    modulesRoot: directory,
+    modules,
+    cf: false,
+    assets: {
+      routerConfig: { has_user_worker: true },
+      directory: resolve(directory, config.assets.directory),
+      binding: config.assets.binding,
     },
-    vars: {
+    bindings: {
       GOOGLE_ANALYTICS_ID: "G-WORKERTEST",
       NPMSTATS_REGISTRY: api,
       NPMSTATS_DOWNLOADS: api,
@@ -38,8 +58,11 @@ try {
       NPMSTATS_PACKAGE_CDN: api + "/files",
     },
   });
+  worker = new Miniflare(options);
+  const fetchPage = (path, init) =>
+    worker.dispatchFetch(new URL(path, "https://www.npmstats.info").href, init);
   const get = async (path) => {
-    const r = await worker.fetch(path);
+    const r = await fetchPage(path);
     assert.equal(r.status, 200, path + " returned " + r.status);
     return r;
   };
@@ -54,8 +77,21 @@ try {
     if (name === "community-demo")
       assert.equal(evidence.community, "@types/community-demo");
   }
+  const suggestions = await (
+    await get("/api/search?q=collision-worker")
+  ).json();
+  assert.equal(suggestions.user, "collision-worker");
+  assert.equal(suggestions.packages[0], "collision-worker");
+  assert.equal(suggestions.partial, false);
   const html = await (await get("/")).text();
   assert.match(html, /googletagmanager\.com\/gtag\/js\?id=G-WORKERTEST/);
+  const beforeAsset = reads.length;
+  const sitemap = await get("/sitemap.xml");
+  assert.match(await sitemap.text(), /<urlset/);
+  assert.equal(sitemap.headers.has("server-timing"), false);
+  assert.equal(reads.length, beforeAsset);
+  const largePackage = await (await get("/package/huge-manifest")).text();
+  assert.match(largePackage, /Pinned overview survived the archive limit/);
   const hit = async (path) => {
     for (let i = 0; i < 25; i++) {
       const res = await get(path);
@@ -68,6 +104,10 @@ try {
     }
     assert.fail("No edge cache hit for " + path);
   };
+  await hit("/api/types?version=2.0.0&name=history-tool");
+  const unknown = await get("/api/types?name=type-outage&version=1.0.0");
+  assert.equal((await unknown.json()).label, "Unknown");
+  assert.equal(unknown.headers.get("cache-control"), "no-store");
   const path = "/package/history-tool?period=last-week";
   const pages = await Promise.all(
     Array.from({ length: 8 }, async () => (await get(path)).text()),
@@ -88,12 +128,12 @@ try {
     ),
   );
   await hit(path);
-  const ga = await worker.fetch(path, {
+  const ga = await fetchPage(path, {
     headers: { Cookie: "_ga=GA1.1.123.456; _ga_TEST=GS2.1.789" },
   });
   assert.match(ga.headers.get("server-timing") ?? "", /edge-cache/);
   await ga.arrayBuffer();
-  const privatePage = await worker.fetch(path, {
+  const privatePage = await fetchPage(path, {
     headers: { Cookie: "session=test" },
   });
   assert.equal(privatePage.headers.get("cache-control"), "no-store");
@@ -146,19 +186,63 @@ try {
     }
     assert(!images[0].equals(images[1]), "Period-specific PNGs must differ");
   }
-  const directory = "dist-worker/server";
-  const files = (await readdir(directory, { recursive: true })).filter(
-    (f) => !f.startsWith(".") && /\.(?:m?js|wasm)$/.test(f),
+  const beforeBadNames = reads.length;
+  for (const route of ["/user/", "/package/"]) {
+    const bad = await fetchPage(route + "x".repeat(215));
+    assert.equal(bad.status, 404);
+    await bad.arrayBuffer();
+  }
+  assert.equal(reads.length, beforeBadNames);
+  const beforePreview = reads.length;
+  await (await get("/share/package.png?name=preview-only")).arrayBuffer();
+  assert.deepEqual(reads.slice(beforePreview).sort(), [
+    "/-/package/preview-only/dist-tags",
+    "/downloads/range/last-month/preview-only",
+  ]);
+  const beforeProfile = reads.length;
+  await (await get("/user/bench-5000")).text();
+  const cold = reads.slice(beforeProfile);
+  assert.equal(cold.filter((p) => p.startsWith("/-/v1/search?")).length, 20);
+  assert.equal(
+    cold.filter((p) => p.startsWith("/downloads/point/")).length,
+    39,
   );
-  const modules = await Promise.all(
-    files.map((f) => readFile(join(directory, f))),
+  assert.equal(cold.length, 59);
+  await hit("/user/bench-5000");
+  await worker.dispose();
+  worker = new Miniflare(options);
+  const afterRestart = reads.length;
+  const head = await fetchPage("/user/bench-5000", { method: "HEAD" });
+  assert.equal(await head.text(), "");
+  assert.match(
+    head.headers.get("server-timing") ?? "",
+    /edge-cache;desc="HIT"/,
+  );
+  const secondPage = await (
+    await get("/user/bench-5000?page=2&sort=downloads")
+  ).text();
+  assert.match(secondPage, /4971 measured/);
+  assert.deepEqual(
+    reads.slice(afterRestart),
+    [],
+    "a different profile URL on a fresh isolate should reuse listing and counts",
+  );
+  await (await get("/user/bench-5000?period=last-week")).text();
+  assert.equal(reads.length - afterRestart, 39);
+  assert(
+    reads
+      .slice(afterRestart)
+      .every((p) => p.startsWith("/downloads/point/last-week/")),
+  );
+  console.log(
+    "5,000-package profile upstream reads: cold 59; fresh isolate, different sort/page 0; new period 39.",
   );
   const sum = (values) => values.reduce((n, v) => n + v.length, 0);
   console.log(
     "Worker modules:",
-    sum(modules),
+    sum(modules.map((m) => m.contents)),
     "bytes,",
-    sum(modules.map((b) => gzipSync(b))),
+    sum(modules.map((b) => gzipSync(b.contents))),
     "bytes individually gzipped.",
   );
   console.log(
@@ -166,7 +250,8 @@ try {
   );
 } finally {
   try {
-    await worker?.stop();
+    await worker?.dispose();
+    await rm(persistence, { recursive: true, force: true });
   } finally {
     if (registry.exitCode === null && registry.signalCode === null) {
       const exit = once(registry, "exit");

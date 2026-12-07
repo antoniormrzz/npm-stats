@@ -27,7 +27,7 @@ export function publicCacheKey(request: Request) {
       .split(";")
       .some((pair) => !/^_ga(?:_[A-Za-z0-9]+)?=[^;]*$/.test(pair.trim()));
   if (
-    request.method !== "GET" ||
+    (request.method !== "GET" && request.method !== "HEAD") ||
     privateCookies ||
     ["Authorization", "Range", "If-None-Match", "If-Modified-Since"].some((h) =>
       request.headers.has(h),
@@ -51,6 +51,12 @@ export function publicCacheKey(request: Request) {
     keys = ["a", "b", "c", "d", "e", "period", "mode"];
   else if (path === "/share/package.png" || path === "/share/user.png")
     keys = ["name", "period"];
+  else if (
+    path === "/api/types" &&
+    url.searchParams.has("name") &&
+    url.searchParams.has("version")
+  )
+    keys = ["name", "version"];
   else if (path === "/api/releases") keys = ["name", "version", "from", "pre"];
   else if (["/", "/about", "/sponsor", "/search"].includes(path)) keys = [];
   else return;
@@ -89,12 +95,21 @@ export async function publicResponse(
   edge?: { store: EdgeStore; waitUntil(work: Promise<unknown>): void },
 ) {
   const key = publicCacheKey(request);
+  // Crawlers can inspect cached GET headers. A cold HEAD must never populate
+  // the GET cache with a bodyless response.
+  if (request.method === "HEAD" && edge && key) {
+    const hit = await cacheHit(edge.store, key);
+    if (hit) {
+      if (hit.body) edge.waitUntil(hit.body.cancel().catch(() => {}));
+      return new Response(null, hit);
+    }
+  }
   let ticket: { expires: number } | undefined;
   function release() {
     if (ticket && key && writers.get(key.url) === ticket)
       writers.delete(key.url);
   }
-  if (edge && key) {
+  if (edge && key && request.method === "GET") {
     const hit = await cacheHit(edge.store, key);
     if (hit) return hit;
     const existing = writers.get(key.url);
@@ -120,7 +135,11 @@ export async function publicResponse(
   try {
     const { value: response, until } = await run();
     if (response.headers.has("Cache-Control")) return response;
-    const ttl = Math.min(300, Math.floor((until - Date.now()) / 1000));
+    const pinnedTypes = key && new URL(key.url).pathname === "/api/types";
+    const ttl = Math.min(
+      pinnedTypes ? 86400 : 300,
+      Math.floor((until - Date.now()) / 1000),
+    );
     const allowed =
       key &&
       response.status === 200 &&
@@ -129,9 +148,14 @@ export async function publicResponse(
       !response.headers.has("Vary");
     response.headers.set(
       "Cache-Control",
-      allowed ? "public, max-age=0, s-maxage=" + ttl : "no-store",
+      allowed
+        ? "public, max-age=" +
+            (pinnedTypes ? Math.min(ttl, 300) : 0) +
+            ", s-maxage=" +
+            ttl
+        : "no-store",
     );
-    if (edge && key && allowed) {
+    if (edge && key && allowed && request.method === "GET") {
       const write = edge.store
         .put(key, response.clone())
         .catch(() => {})

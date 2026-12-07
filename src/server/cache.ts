@@ -31,6 +31,7 @@ export function createCache<T>({
     expires: number;
     size: number;
     retryAt: number;
+    refreshingUntil?: number;
     error?: unknown;
   };
   const values = new Map<string, Entry>(),
@@ -66,6 +67,9 @@ export function createCache<T>({
       );
     if (entry && time < entry.expires) return take(entry);
     const stale = entry && time < entry.expires + staleFor;
+    // Other Worker invocations may use the same stale value while its owner
+    // refreshes. Share the deadline only, never the in-flight network promise.
+    if (stale && time < (entry.refreshingUntil ?? 0)) return take(entry);
     if (entry && time < entry.retryAt) {
       if (stale) return take(entry);
       limitFreshness(0);
@@ -73,6 +77,7 @@ export function createCache<T>({
     }
     let request = pending.get(key);
     if (!request) {
+      if (stale) entry.refreshingUntil = time + 30_000;
       request = measureFreshness(load)
         .then(({ value, until }) => {
           const size = bytes ? bytes.size(value) + 2 * key.length : 0;
@@ -110,7 +115,11 @@ export function createCache<T>({
           }
           throw error;
         })
-        .finally(() => pending.delete(key));
+        .finally(() => {
+          pending.delete(key);
+          if (stale && entry.refreshingUntil === time + 30_000)
+            delete entry.refreshingUntil;
+        });
       pending.set(key, request);
     }
     if (stale) {
@@ -130,7 +139,7 @@ export function createCache<T>({
     },
     peek(key: string) {
       const entry = values.get(key);
-      return entry && now() < entry.expires ? entry.value : undefined;
+      return entry && now() < entry.expires ? take(entry) : undefined;
     },
   });
 }

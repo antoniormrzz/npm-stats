@@ -43,6 +43,7 @@
     "@types/react-dom": "^18",
     "@types/spdx-expression-parse": "^4.0.0",
     "autoprefixer": "^10.0.1",
+    "miniflare": "5.20261201.0-beta",
     "postcss": "^8",
     "prettier": "^3.10.2",
     "prettier-plugin-astro": "^1.1.2",

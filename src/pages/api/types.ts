@@ -19,5 +19,10 @@ export const GET: APIRoute = async ({ url }) => {
     version,
     m?.version === version ? m.typeManifest : undefined,
   );
-  return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+  return Response.json(
+    result,
+    result.label === "Unknown"
+      ? { headers: { "Cache-Control": "no-store" } }
+      : undefined,
+  );
 };

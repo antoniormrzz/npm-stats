@@ -10,9 +10,16 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const lifetime = (
     context.locals as { cfContext?: { waitUntil(p: Promise<unknown>): void } }
   ).cfContext;
-  const store = (
-    globalThis.caches as (CacheStorage & { default?: EdgeStore }) | undefined
-  )?.default;
+  const storage = globalThis.caches as
+    (CacheStorage & { default?: EdgeStore }) | undefined;
+  const store = storage?.default;
+  const requestLifetime = lifetime && {
+    waitUntil: (p: Promise<unknown>) => lifetime.waitUntil(p),
+    dataCache: storage && {
+      origin: context.url.origin,
+      open: () => storage.open("npmstats-portfolio-v1"),
+    },
+  };
   return publicResponse(
     context.request,
     () =>
@@ -21,7 +28,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
         if (context.url.pathname.startsWith("/api/"))
           response.headers.set("X-Robots-Tag", "noindex");
         return response;
-      }, lifetime),
+      }, requestLifetime),
     lifetime && store
       ? { store, waitUntil: (p) => lifetime.waitUntil(p) }
       : undefined,

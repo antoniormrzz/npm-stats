@@ -3,7 +3,15 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { channel } from "node:diagnostics_channel";
 const refreshEvents = channel("npmstats.refresh");
 
-type Lifetime = { waitUntil(work: Promise<unknown>): void };
+export type WorkerDataCache = {
+  origin: string;
+  open(): Promise<Pick<Cache, "match" | "put">>;
+};
+type Lifetime = {
+  waitUntil(work: Promise<unknown>): void;
+  dataCache?: WorkerDataCache;
+};
+export const currentLifetime = () => scope.getStore()?.lifetime;
 type Scope = {
   until: number;
   lifetime?: Lifetime;

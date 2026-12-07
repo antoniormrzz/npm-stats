@@ -199,6 +199,8 @@ const server = createServer(async (req, res) => {
   }
   if (path.includes("absent")) return send({}, 404);
   if (path.includes("unavailable")) return send({}, 503);
+  if (path.startsWith("/-/package/") && path.endsWith("/dist-tags"))
+    return send({ latest: path.includes("history-tool") ? "2.0.0" : "1.0.0" });
   if (path === "/-/v1/search") {
     const term = url.searchParams.get("text");
     if (

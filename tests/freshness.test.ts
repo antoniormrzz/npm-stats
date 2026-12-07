@@ -162,3 +162,116 @@ test("edge responses share identical query permutations while expiries, cookies,
   }
   assert.equal(stored.size, 1);
 });
+
+test("one Worker refresh owns stale I/O while other invocations can read the same stale value", async () => {
+  let time = 100,
+    loads = 0;
+  const cache = createCache<number>({ now: () => time, ttl: 20 });
+  await cache("x", async () => 1);
+  time = 125;
+  const refresh = Promise.withResolvers<number>();
+  const pending: Promise<unknown>[] = [];
+  const lifetime = {
+    waitUntil(p: Promise<unknown>) {
+      pending.push(p);
+    },
+  };
+  const read = () =>
+    cache("x", async () => {
+      loads++;
+      return refresh.promise;
+    });
+  for (let i = 0; i < 3; i++)
+    assert.deepEqual(await measureFreshness(read, lifetime), {
+      value: 1,
+      until: 120,
+    });
+  assert.equal(loads, 1);
+  refresh.resolve(2);
+  await Promise.all(pending);
+  assert.deepEqual(await measureFreshness(async () => cache.peek("x")), {
+    value: 2,
+    until: 145,
+  });
+});
+
+test("shared portfolio JSON preserves source freshness and tolerates unavailable edge storage", async () => {
+  const { sharedPortfolio } = await import("../src/server/portfolio-cache.ts");
+  const { limitFreshness } = await import("../src/server/freshness.ts");
+  const entries = new Map<string, Response>();
+  const pending: Promise<unknown>[] = [];
+  const key = (request: RequestInfo | URL) => new Request(request).url;
+  const lifetime = {
+    waitUntil(p: Promise<unknown>) {
+      pending.push(p);
+    },
+    dataCache: {
+      origin: "https://www.npmstats.info",
+      async open() {
+        return {
+          async match(request: RequestInfo | URL) {
+            return entries.get(key(request))?.clone();
+          },
+          async put(request: RequestInfo | URL, response: Response) {
+            entries.set(key(request), response);
+          },
+        };
+      },
+    },
+  };
+  let loads = 0;
+  const deadline = Date.now() + 20_000;
+  const load = () =>
+    sharedPortfolio(
+      "/list/a",
+      () => 300_000,
+      async () => {
+        limitFreshness(deadline);
+        return { id: ++loads };
+      },
+    );
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual(await measureFreshness(load, lifetime), {
+      value: { id: 1 },
+      until: deadline,
+    });
+    await Promise.all(pending);
+  }
+  const broken = {
+    ...lifetime,
+    dataCache: {
+      ...lifetime.dataCache,
+      async open() {
+        throw Error("Unavailable");
+      },
+    },
+  };
+  assert.deepEqual((await measureFreshness(load, broken)).value, { id: 2 });
+  await assert.rejects(
+    measureFreshness(
+      () =>
+        sharedPortfolio(
+          "/list/fail",
+          () => 30_000,
+          async () => {
+            throw Error("npm down");
+          },
+        ),
+      lifetime,
+    ),
+  );
+  await measureFreshness(
+    () =>
+      sharedPortfolio(
+        "/list/stale",
+        () => 30_000,
+        async () => {
+          limitFreshness(0);
+          return "stale";
+        },
+      ),
+    lifetime,
+  );
+  await Promise.all(pending);
+  assert.equal(entries.size, 1);
+});

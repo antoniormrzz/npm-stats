@@ -3,7 +3,7 @@ import bold from "../assets/preview/inter-bold.ttf?inline";
 import brand from "../../public/mark.svg?raw";
 import { periods, type Kind, type Period } from "../domain/packages";
 import { createCache } from "./cache";
-import { getPackage, getUser, Missing } from "./npm";
+import { getDownloads, getPreviewVersion, getUser, Missing } from "./npm";
 
 const fontBuffers = [regular, bold].map((url) =>
   Buffer.from(url.slice(url.indexOf(",") + 1), "base64"),
@@ -68,11 +68,13 @@ function trend(values: number[]) {
 
 async function card(kind: Kind, name: string, period: Period) {
   if (kind === "package") {
-    const pkg = await getPackage(name, period);
-    const history = pkg.history;
+    const [version, history] = await Promise.all([
+      getPreviewVersion(name),
+      getDownloads(name, period).catch(() => undefined),
+    ]);
     return {
       total: history?.total,
-      info: "Version " + shorten(pkg.version, 48),
+      info: "Version " + shorten(version, 48),
       end: history?.range.end,
       graphic:
         history?.total != null
