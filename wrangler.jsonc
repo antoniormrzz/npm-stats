@@ -5,4 +5,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "keep_vars": true,
+  "vars": {
+    "GOOGLE_ANALYTICS_ID": "G-J5LYZMN1XT"
+  }
 }
