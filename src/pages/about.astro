@@ -14,7 +14,9 @@ import { ArrowUpRightIcon, BanknotesIcon } from "@heroicons/react/20/solid";
     <h1>About</h1>
     <p>
       I started npmstats in 2020 to see download statistics for all my npm
-      packages in one place. The first version was a single-page Ionic and React
+      packages in one place. For a long time, npmstats was the only site where
+      you could enter an npm author’s username and see download counts
+      across their packages. The first version was a single-page Ionic and React
       app that fetched data from the npm API.
     </p>
     <p>
@@ -22,6 +24,11 @@ import { ArrowUpRightIcon, BanknotesIcon } from "@heroicons/react/20/solid";
       and maintainers, download charts, and copyable commands for npm, Yarn, and
       pnpm. This is the third version, rebuilt with Astro and a redesigned
       layout for desktop and mobile.
+    </p>
+    <p>
+      If you maintain npm packages, you can share your profile on a résumé or
+      portfolio. It gives readers one place to explore what you’ve built and see
+      how often the packages you maintain are downloaded.
     </p>
     <h2>Reading the charts</h2>
     <p>
@@ -39,10 +46,16 @@ import { ArrowUpRightIcon, BanknotesIcon } from "@heroicons/react/20/solid";
       The shield uses npm’s monthly download count for every package listed
       under a maintainer, including scoped packages. Each co-maintainer receives
       the package’s full count. The same thresholds apply on every chart period.
-      Incomplete registry coverage shows “Tier unavailable”.
       Badges are awarded solely for monthly download count. They do not indicate package quality, safety, size, scope, or complexity.
     </p>
     <ul class="tier-key">
+      <li>
+        <ReachShield tier="unknown" />
+        <span>
+          <strong>Missing data</strong>
+          <small>Monthly total unknown</small>
+        </span>
+      </li>
       {reachTiers.toReversed().map((t) => (
         <li>
           <ReachShield tier={t.id} />
@@ -73,8 +86,8 @@ import { ArrowUpRightIcon, BanknotesIcon } from "@heroicons/react/20/solid";
         " This site also uses Google Analytics to measure visits."}
     </p>
     <p>
-      Thanks to the npm developers (literally, THE npm dev team) who helped me
-      on Twitter when I started the project.
+      I'd like to thank the npm developers (literally, THE npm dev team) who
+      helped me on Twitter when I started the project.
     </p>
     <p>
       The source code is available on{" "}

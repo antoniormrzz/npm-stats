@@ -441,10 +441,14 @@ test("the profile header links the handle to npm and the rank to its guide", asy
   const unknown = page.getByRole("link", {
     name: "Tier unavailable — about maintainer tiers",
   });
+  await expect(unknown.locator("svg.unknown")).toBeVisible();
+  await expect(unknown).toHaveText("");
   await unknown.focus();
   await unknown.press("Enter");
   await expect(page).toHaveURL(/\/about#maintainer-tiers$/);
-  await expect(page.locator(".tier-key li")).toHaveCount(7);
+  const key = page.locator(".tier-key li");
+  await expect(key).toHaveCount(8);
+  await expect(key.filter({ hasText: "Missing data" }).locator("svg.unknown")).toBeVisible();
 });
 
 test("a matched maintainer credit appears under the handle and is shared across periods", async ({
