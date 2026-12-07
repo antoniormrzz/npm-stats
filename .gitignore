@@ -41,3 +41,7 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 .env
+/dist-worker/
+/.wrangler/
+.dev.vars
+.dev.vars.*

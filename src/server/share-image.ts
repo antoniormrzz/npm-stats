@@ -1,10 +1,14 @@
-import sharp from "sharp";
+import regular from "../assets/preview/inter-regular.ttf?inline";
+import bold from "../assets/preview/inter-bold.ttf?inline";
 import brand from "../../public/mark.svg?raw";
 import { periods, type Kind, type Period } from "../domain/packages";
 import { createCache } from "./cache";
 import { getPackage, getUser, Missing } from "./npm";
 
-const images = createCache<Buffer>({
+const fontBuffers = [regular, bold].map((url) =>
+  Buffer.from(url.slice(url.indexOf(",") + 1), "base64"),
+);
+const images = createCache<Uint8Array>({
   capacity: 64,
   ttl: 300_000,
   staleFor: 0,
@@ -112,7 +116,7 @@ export function shareImage(kind: Kind, name: string, period: Period) {
     const handle = (kind === "user" ? "@" : "") + name;
     const display = shorten(handle, 36);
     const size = Math.min(80, Math.floor(1040 / (display.length * 0.85)));
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" font-family="DejaVu Sans, Arial, sans-serif">
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" font-family="Inter, sans-serif">
       <defs>
         <linearGradient id="bg" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#1b283b"/><stop offset="1" stop-color="#0a0f17"/></linearGradient>
         <linearGradient id="area" x2="0%" y2="100%"><stop stop-color="#709fd0" stop-opacity=".35"/><stop offset="1" stop-color="#709fd0" stop-opacity=".03"/></linearGradient>
@@ -129,6 +133,19 @@ export function shareImage(kind: Kind, name: string, period: Period) {
       ${label(info, 64, 574, 24, muted)}
       <text x="1136" y="574" text-anchor="end" font-size="22" fill="${muted}">${end ? "Through " + escape(end) : "npmstats.info"}</text>
     </svg>`;
-    return sharp(Buffer.from(svg)).png().toBuffer();
+    const { Resvg } = await import("@cf-wasm/resvg");
+    const renderer = await Resvg.async(svg, {
+      font: { fontBuffers, defaultFontFamily: "Inter" },
+    });
+    try {
+      const pixels = renderer.render();
+      try {
+        return pixels.asPng();
+      } finally {
+        pixels.free();
+      }
+    } finally {
+      renderer.free();
+    }
   });
 }

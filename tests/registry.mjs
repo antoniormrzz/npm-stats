@@ -167,6 +167,8 @@ const server = createServer(async (req, res) => {
       ].map((name) => ({ name })),
       readme: "# Portraits",
     });
+  if (path === "/community-demo/1.0.0")
+    return send({ name: "community-demo", version: "1.0.0", main: "index.js" });
   if (/^\/history-tool[^/]*\/2\.0\.0$/.test(path))
     return send({
       name: path.split("/")[1],

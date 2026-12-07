@@ -1,0 +1,2 @@
+# npm ci owns the lockfile. pnpm can run the existing Wrangler binary.
+verifyDepsBeforeRun: false
