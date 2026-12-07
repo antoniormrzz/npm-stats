@@ -1,5 +1,31 @@
 import { test, expect } from "@playwright/test";
 
+for (const failure of ["timeout", "busy"]) {
+  test(
+    `monthly profile shows the total on the first visit after a transient npm failure (${failure})`,
+    async ({ page, request }, info) => {
+      const owner = "first-load-" + failure + "-" + info.project.name;
+      await page.goto("/user/" + owner);
+      await expect(page.locator(".metric")).toHaveText("1,620");
+      await expect(
+        page.getByText(/27 measured · 102 scoped excluded · 0 unavailable/),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "Export top 27 CSV" }),
+      ).toBeVisible();
+      const reads = await (
+        await request.get("http://127.0.0.1:4391/requests")
+      ).json();
+      const group = Array.from({ length: 27 }, (_, i) => owner + "-" + i).join(
+        ",",
+      );
+      expect(reads["/downloads/point/last-month/" + group]).toBe(
+        failure === "timeout" ? 2 : 3,
+      );
+    },
+  );
+}
+
 test("top 50 exports survive one failed group and use a fixed comparison cohort", async ({
   page,
   request,
@@ -85,7 +111,7 @@ test("top 50 exports survive one failed group and use a fixed comparison cohort"
   const recovered = Object.entries(await logs()).filter(([path]) =>
     path.startsWith("/downloads/point/last-month/" + interruptedOwner + "-"),
   );
-  expect(recovered.map(([, calls]) => calls)).toEqual([1, 3]);
+  expect(recovered.map(([, calls]) => calls)).toEqual([1, 4]);
 });
 
 test("scrolling to a ranked package reuses the aggregate chart's daily rows", async ({

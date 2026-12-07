@@ -1,9 +1,11 @@
 ---
 import {
   PencilIcon,
+  QuestionMarkCircleIcon,
   TableCellsIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
+import BadgeTip from "../components/BadgeTip.astro";
 import ComparisonForm from "../components/ComparisonForm.astro";
 import "../styles/comparison.css";
 import Layout from "../layouts/Layout.astro";
@@ -100,6 +102,14 @@ const label = (n: number) =>
     <section class="panel comparison">
       <div class="summary compare-heading">
         <h2>{growth ? "Growth" : "Downloads"}</h2>
+        {growth && (
+          <BadgeTip id="growth-help" label="How is growth calculated?" tone="growth-help">
+            <QuestionMarkCircleIcon slot="mark" aria-hidden="true" />
+            Growth is the percentage change in each package’s downloads since the
+            first {period === "last-year" ? "full month" : "day"} with data for
+            all compared packages. Going from 100 to 150 downloads is +50%.
+          </BadgeTip>
+        )}
         <a
           class="icon-action"
           href="#compare-a"

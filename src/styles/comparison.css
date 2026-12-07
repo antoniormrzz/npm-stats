@@ -102,6 +102,20 @@
 }
 .compare-heading {
   margin-bottom: 0.45rem;
+  position: relative;
+  justify-content: flex-start;
+  column-gap: 0.35rem;
+}
+.compare-heading > a {
+  margin-inline-start: auto;
+}
+.compare-heading .growth-help {
+  width: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0;
+  background: transparent;
+  color: var(--highlight);
+  cursor: help;
 }
 .compare-key {
   display: flex;
@@ -199,6 +213,13 @@
   }
 }
 @media (max-width: 40rem) {
+  .compare-heading badge-tip {
+    position: static;
+  }
+  .compare-heading .growth-help {
+    width: 44px;
+    min-height: 44px;
+  }
   .panel.comparison-form {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;

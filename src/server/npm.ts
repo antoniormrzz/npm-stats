@@ -425,26 +425,35 @@ async function portfolio(name: string) {
     batchOrder: fingerprint(JSON.stringify(eligible)),
   };
 }
-// Give a failed group one retry inside the original request deadline.
+function retryablePointFailure(error: unknown) {
+  return (
+    error instanceof TemporaryFailure ||
+    error instanceof TypeError ||
+    (error instanceof Error && error.name === "TimeoutError")
+  );
+}
+
 async function pointGroup(url: string, deadline: number) {
   type Result = Point | Record<string, Point | null>;
-  const budget = deadline - Date.now();
-  if (budget <= 0) throw new TemporaryFailure("Download snapshot timed out");
-  try {
-    return await json<Result>(url, budget);
-  } catch (error) {
-    if (!(error instanceof TemporaryFailure || error instanceof TypeError))
-      throw error;
-    if (error instanceof RateLimit) {
-      const retryAt = retryAfter.get(new URL(url).origin) ?? 0;
-      // npm sometimes sends Retry-After: 0. Give the limited group a short pause.
-      const wait = Math.max(500, retryAt - Date.now());
+  for (let attempt = 1; ; attempt++) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0)
+      throw new TemporaryFailure("Download snapshot timed out");
+    // Leave time for a second fetch if the first connection stalls.
+    const reserve =
+      attempt === 1 ? Math.min(2000, Math.floor(remaining / 2)) : 0;
+    try {
+      return await json<Result>(url, remaining - reserve);
+    } catch (error) {
+      if (attempt === 3 || !retryablePointFailure(error)) throw error;
+      let wait = 100 * attempt;
+      if (error instanceof RateLimit) {
+        const retryAt = retryAfter.get(new URL(url).origin) ?? 0;
+        wait = Math.max(500, retryAt - Date.now());
+      }
       if (Date.now() + wait >= deadline) throw error;
       await new Promise((resolve) => setTimeout(resolve, wait));
     }
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) throw error;
-    return json<Result>(url, remaining);
   }
 }
 
@@ -534,9 +543,7 @@ async function snapshot(
       if (
         measured.size &&
         retained <= 128 * 1024 &&
-        (failure.reason instanceof TemporaryFailure ||
-          failure.reason instanceof TypeError ||
-          failure.reason?.name === "TimeoutError")
+        retryablePointFailure(failure.reason)
       ) {
         interrupted.set(key, progress);
         if (interrupted.size > 16)

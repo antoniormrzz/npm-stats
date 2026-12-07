@@ -312,6 +312,15 @@ const server = createServer(async (req, res) => {
         ],
       });
 
+    if (user.startsWith("first-load-")) {
+      const names = Array.from({ length: 129 }, (_, i) =>
+        i < 27 ? user + "-" + i : "@" + user + "/pkg-" + i,
+      );
+      return send({
+        total: names.length,
+        objects: names.map((name) => ({ package: { name } })),
+      });
+    }
     if (user.startsWith("cohort-")) {
       const names = Array.from({ length: 130 }, (_, i) => user + "-" + i);
       names.push("@demo/scoped");
@@ -361,7 +370,7 @@ const server = createServer(async (req, res) => {
       op === "point" &&
       names[0].endsWith("-128") &&
       (names[0].includes("failed")
-        ? requests.get(req.url) <= 2
+        ? requests.get(req.url) <= 3
         : requests.get(req.url) === 1)
     ) {
       if (period === "last-year" && !names[0].includes("failed")) {
@@ -463,6 +472,13 @@ const server = createServer(async (req, res) => {
     }
     if (path.endsWith("/fail-point")) return send({}, 503);
     const names = path.split("/").pop().split(",");
+    if (
+      names[0].startsWith("first-load-timeout-") &&
+      requests.get(req.url) === 1
+    )
+      return; // Leave this request pending until the caller aborts it.
+    if (names[0].startsWith("first-load-busy-") && requests.get(req.url) <= 2)
+      return send({}, 503);
     const start = path.includes("/last-day/") ? "2026-01-03" : "2026-01-01";
     return send(
       names.length === 1

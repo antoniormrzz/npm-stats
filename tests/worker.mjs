@@ -237,6 +237,9 @@ try {
   console.log(
     "5,000-package profile upstream reads: cold 59; fresh isolate, different sort/page 0; new period 39.",
   );
+  const firstVisit = await (await get("/user/first-load-timeout-worker")).text();
+  assert.match(firstVisit, /1,620/);
+  assert.match(firstVisit, /Export top 27 CSV/);
   const sum = (values) => values.reduce((n, v) => n + v.length, 0);
   console.log(
     "Worker modules:",

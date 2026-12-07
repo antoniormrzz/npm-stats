@@ -52,8 +52,11 @@ test("sort the entire maintainer listing and retain the order across pages and p
   }
   await page.goto("/");
   await expect(
-    page.getByRole("link", { name: "Evan You’s most downloaded packages" }),
+    page.getByRole("link", { name: "Evan You's Profile", exact: true }),
   ).toHaveAttribute("href", "/user/yyx990803?period=last-month&sort=downloads");
+  await expect(
+    page.getByRole("link", { name: "Fastest growing test runner", exact: true }),
+  ).toHaveAttribute("href", "/compare?a=jest&b=vitest&c=mocha&period=last-year&mode=growth");
 });
 
 test("a single measured package fills the chart and unmeasured profiles have no slices", async ({

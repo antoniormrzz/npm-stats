@@ -5,11 +5,28 @@ test("Growth survives submission, replacing a package, reload and Back", async (
   page,
 }) => {
   await page.goto("/compare?a=demo&b=gap&period=last-week");
+  const help = page.getByRole("button", { name: "How is growth calculated?" });
+  await expect(help).toHaveCount(0);
   const measure = page.getByLabel("Measure");
   const submit = page.getByRole("button", { name: "Compare", exact: true });
   await measure.selectOption("growth");
   await submit.click();
   await expect(measure).toHaveValue("growth");
+  await help.hover();
+  await expect(help).toHaveCSS("border-top-width", "0px");
+  await expect(help).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const tip = page.getByRole("tooltip");
+  await expect(tip).toContainText("first day with data");
+  await page.mouse.move(0, 0);
+  await expect(tip).toBeHidden();
+  await page.getByRole("link", { name: "Edit comparison" }).focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(help).toBeFocused();
+  await expect(tip).toBeVisible();
+  await expect(help).toHaveAccessibleDescription(/100 to 150 downloads is \+50%/);
+  await page.keyboard.press("Escape");
+  await expect(tip).toBeHidden();
+  await expect(help).toBeFocused();
   await page
     .getByRole("textbox", { name: "Second package", exact: true })
     .fill("replacement");
@@ -19,6 +36,25 @@ test("Growth survives submission, replacing a package, reload and Back", async (
   await expect(measure).toHaveValue("growth");
   await page.goBack();
   await expect(measure).toHaveValue("growth");
+});
+
+test.describe("growth help on touchscreens", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 640 } });
+  test("tap to read the yearly baseline and tap outside to dismiss", async ({ page }) => {
+    await page.goto("/compare?a=demo&b=gap&period=last-year&mode=growth");
+    const help = page.getByRole("button", { name: "How is growth calculated?" });
+    const target = (await help.boundingBox())!;
+    expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
+    await help.tap();
+    const tip = page.getByRole("tooltip");
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText("first full month with data");
+    const box = (await tip.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+    await page.getByRole("heading", { name: "Compare packages", exact: true }).tap();
+    await expect(tip).toBeHidden();
+  });
 });
 
 test("five packages, shared URL, partial outage and removing a middle slot", async ({
