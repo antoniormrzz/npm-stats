@@ -9,6 +9,8 @@ import raw from "rehype-raw";
 import sanitize, { defaultSchema } from "rehype-sanitize";
 import slug from "rehype-slug";
 import type prism from "rehype-prism-plus";
+import type { Root } from "hast";
+import { visit } from "unist-util-visit";
 import gfm from "remark-gfm";
 import "github-markdown-css/github-markdown-dark.css";
 import "../styles/readme.css";
@@ -22,6 +24,17 @@ const schema = {
     source: [...(defaultSchema.attributes?.source ?? []), "media"],
   },
 };
+
+function stripHighlightOptions() {
+  return (tree: Root) =>
+    visit(tree, "element", (node) => {
+      if (node.tagName === "code") {
+        // Only the language is needed. Prism expands publisher-supplied line ranges.
+        if (node.data) delete node.data.meta;
+        delete node.properties.metastring;
+      }
+    });
+}
 
 export default function Readme({
   name,
@@ -45,6 +58,7 @@ export default function Readme({
         [sanitize, schema],
         ...(highlight
           ? [
+              stripHighlightOptions,
               [highlight, { ignoreMissing: true }] as [
                 typeof prism,
                 { ignoreMissing: boolean },
@@ -60,6 +74,7 @@ export default function Readme({
           <img
             {...props}
             loading="lazy"
+            referrerPolicy="no-referrer"
             alt={alt ?? ""}
             src={readmeResourceUrl(src, repo, true, directory)}
             srcSet={readmeSrcSet(srcSet, repo, directory)}

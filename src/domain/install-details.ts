@@ -63,15 +63,16 @@ export function browserImport(
 
 export function offersRootImport(name: string, manifest: TypeManifest) {
   if (name.startsWith("@types/")) return false;
-  function runtime(entry: unknown): boolean {
+  function runtime(entry: unknown, depth = 0): boolean {
+    if (depth > 32) return false;
     if (typeof entry === "string")
       return !!entry && !/\.d\.(ts|cts|mts)$/.test(entry);
-    if (Array.isArray(entry)) return entry.some(runtime);
+    if (Array.isArray(entry)) return entry.some((v) => runtime(v, depth + 1));
     return (
       !!entry &&
       typeof entry === "object" &&
       Object.entries(entry).some(
-        ([k, v]) => !/^types(?:@|$)/.test(k) && runtime(v),
+        ([k, v]) => !/^types(?:@|$)/.test(k) && runtime(v, depth + 1),
       )
     );
   }

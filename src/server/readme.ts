@@ -19,12 +19,35 @@ export function renderReadme(
   const digest = createHash("sha256").update(text).digest("hex");
   const key = JSON.stringify([name, version, repo, directory, digest]);
   return html(key, async () => {
-    // Fences, indentation and raw HTML cover every way to introduce a Markdown code block.
-    const highlight = /\x60{3}|~{3}| {4}|\t|</.test(text)
-      ? (await import("rehype-prism-plus")).default
-      : undefined;
+    // The Markdown tree and syntax tokens can be much larger than their input.
+    // Large or unrenderable documents retain an escaped preview and the full source link.
+    const previewLength = 32 * 1024;
+    if (text.length <= previewLength) {
+      try {
+        const highlight =
+          text.length <= 8192 && /\x60{3}|~{3}| {4}|\t|</.test(text)
+            ? (await import("rehype-prism-plus")).default
+            : undefined;
+        return renderToStaticMarkup(
+          createElement(Readme, { name, text, repo, directory, highlight }),
+        );
+      } catch {
+        // Malformed publisher Markdown must not take down the package page.
+      }
+    }
     return renderToStaticMarkup(
-      createElement(Readme, { name, text, repo, directory, highlight }),
+      createElement(
+        "div",
+        null,
+        createElement("pre", null, text.slice(0, previewLength)),
+        createElement(
+          "a",
+          {
+            href: "https://www.npmjs.com/package/" + name + "?activeTab=readme",
+          },
+          "Read the full README on npm",
+        ),
+      ),
     );
   });
 }

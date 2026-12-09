@@ -7,6 +7,31 @@ export default defineConfig({
   output: "server",
   adapter: node({ mode: "standalone" }),
   session: false,
+  security: {
+    csp: {
+      directives: [
+        "base-uri 'none'",
+        "object-src 'none'",
+        "frame-src 'none'",
+        "form-action 'self'",
+        "img-src 'self' data: https:",
+        "font-src 'self'",
+      ],
+      scriptDirective: {
+        resources: [
+          "'self'",
+          "https://www.googletagmanager.com/gtag/js",
+          { resource: "'none'", kind: "attribute" },
+        ],
+      },
+      styleDirective: {
+        resources: [
+          "'self'",
+          { resource: "'unsafe-inline'", kind: "attribute" },
+        ],
+      },
+    },
+  },
   integrations: [
     react(),
     {

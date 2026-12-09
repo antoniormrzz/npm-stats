@@ -16,6 +16,7 @@ import { retryAfterTime } from "../domain/retry";
 import { createHash } from "node:crypto";
 import { sharedPortfolio } from "./portfolio-cache";
 import { limitFreshness } from "./freshness";
+import { fetchProvider } from "./provider-fetch";
 import { BodyLimit, boundedText } from "./response-body";
 import { createCache } from "./cache";
 import {
@@ -50,7 +51,7 @@ export async function registryResponse(url: string, init: RequestInit) {
   const origin = new URL(url).origin;
   if ((retryAfter.get(origin) ?? 0) > Date.now())
     throw new RateLimit("Upstream rate limit");
-  const response = await fetch(url, init);
+  const response = await fetchProvider(url, init);
   if (!response.ok) await response.body?.cancel();
   if (
     response.status === 429 ||
@@ -365,14 +366,23 @@ async function listPackages(name: string) {
     | { pkg: string; version: string; email: string; downloads: number }
     | undefined;
   function collect(result: SearchResult) {
+    if (
+      !Number.isSafeInteger(result.total) ||
+      result.total < 0 ||
+      result.total > 10_000 ||
+      !Array.isArray(result.objects) ||
+      result.objects.length > 250
+    )
+      throw Error("Invalid maintainer listing");
     for (const { package: p, downloads } of result.objects) {
+      if (!validName(p.name, "package"))
+        throw Error("Invalid package in maintainer listing");
       entries.set(p.name, { name: p.name, date: p.date, version: p.version });
       monthly.set(p.name, downloads?.monthly);
       const score = downloads?.monthly ?? 0;
       if (
         p.version &&
-        (!creditSource || score > creditSource.downloads) &&
-        validName(p.name, "package")
+        (!creditSource || score > creditSource.downloads)
       ) {
         const account = p.maintainers?.find((m) => m.username === name);
         if (typeof account?.email === "string" && account.email.trim())
@@ -386,8 +396,6 @@ async function listPackages(name: string) {
     }
   }
   collect(first);
-  if (!Number.isSafeInteger(first.total) || first.total < 0)
-    throw Error("Invalid maintainer listing size");
   for (let from = 250; from < first.total; from += 250) {
     const batch = await search(from);
     const before = entries.size;
@@ -573,6 +581,7 @@ async function snapshot(
 
 // One pinned manifest can supply a credit for multiple readers and periods.
 const releaseAuthors = createCache<Manifest["author"] | null>({
+  bytes: { max: 256 * 1024, size: (v) => 2 * JSON.stringify(v).length },
   ttl: (value) => (value === null ? 30_000 : 86_400_000),
   staleFor: 0,
 });

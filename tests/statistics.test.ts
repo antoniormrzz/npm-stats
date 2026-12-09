@@ -8,6 +8,7 @@ import {
   buckets,
   candles,
   change28,
+  csv,
   maintainerCsv,
   packageCsv,
   rankDownloads,
@@ -18,6 +19,13 @@ import {
   dependencyBranches,
   dependencyLayout,
 } from "../src/domain/dependencies.ts";
+
+test("CSV preserves numeric values and treats formula-like text as literal", () => {
+  assert.equal(
+    csv([["-1+2", " =1+1", "@scope/tool", -3, 'x,"y"']]),
+    '\'-1+2,\' =1+1,\'@scope/tool,-3,"x,""y"""\r\n',
+  );
+});
 
 test("CSV uses selected-period ranking, partial months and explicit unknowns", () => {
   const ranked = rankDownloads([

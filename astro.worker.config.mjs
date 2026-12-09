@@ -1,9 +1,25 @@
 import { defineConfig } from "astro/config";
 import cloudflare from "@astrojs/cloudflare";
+import { fileURLToPath } from "node:url";
 import base from "./astro.config.mjs";
 
 export default defineConfig({
   ...base,
+  integrations: [
+    ...base.integrations,
+    {
+      name: "worker-rate-limit",
+      hooks: {
+        "astro:config:setup": ({ addMiddleware }) =>
+          addMiddleware({
+            entrypoint: fileURLToPath(
+              new URL("./src/server/worker-rate-limit.js", import.meta.url),
+            ),
+            order: "post",
+          }),
+      },
+    },
+  ],
   vite: {
     ...base.vite,
     plugins: [

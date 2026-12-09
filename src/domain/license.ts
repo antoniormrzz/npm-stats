@@ -127,6 +127,12 @@ export function licenseBadge(
       tone: "gray",
       summary: "No recognized license declaration was provided.",
     };
+  if (value.length > 512)
+    return {
+      label: "License terms",
+      tone: "gray",
+      summary: "Review the license declaration in the published package.",
+    };
   if (value === "UNLICENSED" || /^all rights reserved\.?$/i.test(value))
     return {
       label: value,

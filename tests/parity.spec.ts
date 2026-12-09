@@ -1,6 +1,21 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
+test("large package documentation uses a literal preview and a link to the full README", async ({
+  page,
+}) => {
+  await page.goto("/package/large-readme-preview");
+  const readme = page.locator("#readme");
+  await expect(readme.locator("pre")).toContainText("<em>Preview</em>");
+  await expect(readme.locator("em")).toHaveCount(0);
+  await expect(
+    readme.getByRole("link", { name: "Read the full README on npm" }),
+  ).toHaveAttribute(
+    "href",
+    "https://www.npmjs.com/package/large-readme-preview?activeTab=readme",
+  );
+});
+
 test("built server, metadata, sitemap, caching and registry errors", async ({
   request,
 }, info) => {

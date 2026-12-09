@@ -17,7 +17,7 @@ export const periodOf = (value: string | null): Period =>
   value && Object.hasOwn(periods, value) ? (value as Period) : "last-month";
 
 export function validName(name: string, kind: Kind) {
-  if (name.length > 214) return false;
+  if (typeof name !== "string" || name.length > 214) return false;
   const segment = /^[\w~-][\w.~-]*$/;
   const parts = name.split("/");
   if (kind === "package" && parts.length === 2 && parts[0].startsWith("@"))
@@ -110,10 +110,15 @@ export function packageInfo(metadata: Metadata) {
   let directory = "";
   for (const entry of repositories) {
     const url = typeof entry === "string" ? entry : entry?.url;
-    const match = url?.match(/github\.com[:/]([\w.-]+)\/([\w.-]+)/i);
+    const match =
+      typeof url === "string" &&
+      url.match(
+        /^(?:(?:git\+)?(?:https?|git|ssh):\/\/(?:git@)?github\.com\/|(?:git@)?github\.com[:/])([\w-]+)\/([\w.-]+)(?:[/?#]|$)/i,
+      );
     if (!match) continue;
-    const address =
-      "https://github.com/" + match[1] + "/" + match[2].replace(/\.git$/, "");
+    const project = match[2].replace(/\.git$/i, "");
+    if (!project || project === "." || project === "..") continue;
+    const address = "https://github.com/" + match[1] + "/" + project;
     if (!repo) repo = address;
     if (
       repo === address &&

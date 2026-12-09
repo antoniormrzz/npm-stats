@@ -37,7 +37,7 @@ try {
       contents: await readFile(join(directory, file)),
     })),
   );
-  const options = convertV4MiniflareOptions({
+  const workerConfig = {
     name: config.name,
     compatibilityDate: config.compatibility_date,
     compatibilityFlags: config.compatibility_flags,
@@ -45,6 +45,12 @@ try {
     modulesRoot: directory,
     modules,
     cf: false,
+    ratelimits: Object.fromEntries(
+      config.ratelimits.map(({ name, namespace_id, simple }) => [
+        name,
+        { namespace_id, simple },
+      ]),
+    ),
     assets: {
       routerConfig: { has_user_worker: true },
       directory: resolve(directory, config.assets.directory),
@@ -57,12 +63,13 @@ try {
       NPMSTATS_FILE_INDEX: api + "/file-index",
       NPMSTATS_PACKAGE_CDN: api + "/files",
     },
-  });
+  };
+  const options = convertV4MiniflareOptions(workerConfig);
   worker = new Miniflare(options);
   const fetchPage = (path, init) =>
     worker.dispatchFetch(new URL(path, "https://www.npmstats.info").href, init);
-  const get = async (path) => {
-    const r = await fetchPage(path);
+  const get = async (path, init) => {
+    const r = await fetchPage(path, init);
     assert.equal(r.status, 200, path + " returned " + r.status);
     return r;
   };
@@ -83,11 +90,30 @@ try {
   assert.equal(suggestions.user, "collision-worker");
   assert.equal(suggestions.packages[0], "collision-worker");
   assert.equal(suggestions.partial, false);
-  const html = await (await get("/")).text();
+  const home = await get("/");
+  assert.equal(home.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(home.headers.get("x-frame-options"), "DENY");
+  assert.match(
+    home.headers.get("content-security-policy"),
+    /frame-ancestors 'none'/,
+  );
+  assert.match(home.headers.get("strict-transport-security"), /max-age=/);
+  const html = await home.text();
+  assert.match(
+    home.headers.get("content-security-policy"),
+    /script-src [^;,]*'sha256-/,
+  );
   assert.match(html, /googletagmanager\.com\/gtag\/js\?id=G-WORKERTEST/);
+  const beforePost = reads.length;
+  const post = await fetchPage("/package/history-tool", { method: "POST" });
+  assert.equal(post.status, 405);
+  assert.equal(post.headers.get("allow"), "GET, HEAD");
+  assert.equal(post.headers.get("cache-control"), "no-store");
+  assert.equal(reads.length, beforePost);
   const beforeAsset = reads.length;
   const sitemap = await get("/sitemap.xml");
   assert.match(await sitemap.text(), /<urlset/);
+  assert.equal(sitemap.headers.get("x-content-type-options"), "nosniff");
   assert.equal(sitemap.headers.has("server-timing"), false);
   assert.equal(reads.length, beforeAsset);
   const largePackage = await (await get("/package/huge-manifest")).text();
@@ -251,6 +277,28 @@ try {
   console.log(
     "Verified Worker PNGs, both type badges, analytics, concurrent HTML and edge cache variants.",
   );
+  await worker.dispose();
+  const limitedOptions = convertV4MiniflareOptions({
+    ...workerConfig,
+    ratelimits: {
+      DYNAMIC_REQUESTS: {
+        namespace_id: "1002",
+        simple: { limit: 2, period: 60 },
+      },
+    },
+  });
+  worker = new Miniflare(limitedOptions);
+  const privateRead = { headers: { Cookie: "preferences=test" } };
+  await (await get("/about")).text();
+  await hit("/about");
+  await (await get("/about", privateRead)).text();
+  const beforeLimit = reads.length;
+  const overLimit = await fetchPage("/api/search?q=history", privateRead);
+  assert.equal(overLimit.status, 429);
+  assert.equal(overLimit.headers.get("cache-control"), "no-store");
+  assert.equal(overLimit.headers.get("retry-after"), "60");
+  assert.equal(reads.length, beforeLimit);
+  await hit("/about");
 } finally {
   try {
     await worker?.dispose();

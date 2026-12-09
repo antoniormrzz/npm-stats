@@ -489,6 +489,12 @@ const server = createServer(async (req, res) => {
     );
   }
   const fixture = examples.manifests[path.slice(1)];
+  if (path === "/large-readme-preview")
+    return send({
+      "dist-tags": { latest: "1.0.0" },
+      versions: { "1.0.0": {} },
+      readme: "<em>Preview</em>\n" + "Documentation. ".repeat(3000),
+    });
   if (fixture)
     return send({
       "dist-tags": { latest: fixture.version },

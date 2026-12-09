@@ -1,5 +1,6 @@
 import { createCache } from "./cache";
 import { boundedText } from "./response-body";
+import { fetchProvider } from "./provider-fetch";
 import { communityName, type TypeManifest } from "../domain/type-evidence";
 type Evidence = { label: string; community?: string; version?: string };
 const cached = createCache<Evidence>({
@@ -14,7 +15,7 @@ const cached = createCache<Evidence>({
   staleFor: 0,
 });
 async function limitedJson(url: string, limit: number) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+  const res = await fetchProvider(url, { signal: AbortSignal.timeout(4000) });
   if (res.status === 404) {
     await res.body?.cancel();
     return null;

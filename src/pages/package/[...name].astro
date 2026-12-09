@@ -138,14 +138,14 @@ const description =
           api={downloadsApi}
           cdnFirst={Astro.url.searchParams.get("source") === "jsdelivr"}
         />
-        <Install
+        {!/^[-~]/.test(name) && <Install
           client:load
           {name}
           bin={data.bin}
           version={data.version}
           hooks={data.hooks}
           browser={offersRootImport(name, data.typeManifest)}
-        />
+        />}
       </div>
       <section
         id="readme"

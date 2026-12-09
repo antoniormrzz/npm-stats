@@ -177,6 +177,16 @@ test("README paths follow the selected repository even if only the root metadata
   assert.equal(
     packageInfo({
       ...pack,
+      versions: {
+        "1": { repository: "https://other.example/github.com/example/mono" },
+      },
+      repository: undefined,
+    }).repo,
+    "",
+  );
+  assert.equal(
+    packageInfo({
+      ...pack,
       repository: {
         ...pack.repository,
         url: "https://github.com/example/other",

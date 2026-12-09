@@ -46,8 +46,13 @@ export function readmeResourceUrl(
   image: boolean,
   directory = "",
 ) {
-  if (!value || !repo || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(value))
-    return value;
+  if (!value) return undefined;
+  const candidate = resolveSiteUrl(value);
+  const allowed = image
+    ? ["http:", "https:"]
+    : ["http:", "https:", "mailto:", "irc:", "ircs:", "xmpp:"];
+  if (!candidate || !allowed.includes(candidate.protocol)) return undefined;
+  if (!repo || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(value)) return value;
   const root = image
     ? repo.replace("github.com", "raw.githubusercontent.com") + "/HEAD/"
     : repo + "/blob/HEAD/";

@@ -32,7 +32,8 @@
     "rehype-slug": "^6.0.0",
     "remark-gfm": "^4.0.0",
     "spdx-expression-parse": "^4.0.0",
-    "typescript": "^5.4.3"
+    "typescript": "^5.4.3",
+    "unist-util-visit": "^5.0.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",

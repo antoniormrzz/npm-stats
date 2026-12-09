@@ -7,11 +7,13 @@ export type TypeManifest = {
   typesVersions?: unknown;
 };
 export function declaresTypes(m: TypeManifest) {
-  function typedExport(entry: unknown): boolean {
+  function typedExport(entry: unknown, depth = 0): boolean {
+    if (depth > 32) return false;
     if (typeof entry === "string") return /\.(?:[cm]?ts|tsx)$/.test(entry);
     if (!entry || typeof entry !== "object") return false;
     return Object.entries(entry).some(
-      ([key, v]) => (/^types(?:@|$)/.test(key) && !!v) || typedExport(v),
+      ([key, v]) =>
+        (/^types(?:@|$)/.test(key) && !!v) || typedExport(v, depth + 1),
     );
   }
   return Boolean(

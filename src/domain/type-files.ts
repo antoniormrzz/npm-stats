@@ -17,6 +17,7 @@ export function bundledTypes(
     types: [],
   };
   const manifestJson = JSON.stringify(manifest);
+  if (manifestJson.length > 64 * 1024) return "Unknown";
   const host: ts.ModuleResolutionHost = {
     fileExists: (path) => path === manifestPath || paths.has(path),
     readFile: (path) => (path === manifestPath ? manifestJson : undefined),

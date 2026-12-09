@@ -5,6 +5,13 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "keep_vars": true,
+  "ratelimits": [
+    {
+      "name": "DYNAMIC_REQUESTS",
+      "namespace_id": "1001",
+      "simple": { "limit": 60, "period": 60 }
+    }
+  ],
   "vars": {
     "GOOGLE_ANALYTICS_ID": "G-J5LYZMN1XT"
   }

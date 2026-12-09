@@ -220,7 +220,11 @@ export function csv(rows: (string | number | null)[][]) {
       .map((row) =>
         row
           .map((value) => {
-            const s = String(value ?? "");
+            // Spreadsheet applications can interpret publisher-supplied text as a formula.
+            const s =
+              typeof value === "string" && /^(?:\s*[=+@-]|[\t\r\n])/.test(value)
+                ? "'" + value
+                : String(value ?? "");
             return /[",\r\n]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s;
           })
           .join(","),
