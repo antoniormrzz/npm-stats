@@ -1,4 +1,30 @@
 import { test, expect } from "@playwright/test";
+import sharp from "sharp";
+
+test("a 99.97% share stays smooth on both sides of the doughnut seam", async ({
+  page,
+}) => {
+  await page.goto("/user/twig-example");
+  const chart = page.getByRole("img", { name: /Top 5 account for 99.99%/ });
+  await expect(chart.locator("title").filter({ hasText: "twig" })).toHaveText(
+    "twig · 99.97% · 2,170,086 downloads",
+  );
+  const { data, info } = await sharp(await chart.screenshot())
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  // The minor shares occupy less than one pixel at twelve o'clock.
+  for (let y = 9; y < 30; y++) {
+    for (const x of [95, 96, 97, 103, 104, 105]) {
+      const pixel =
+        (Math.floor((y * info.height) / 200) * info.width +
+          Math.floor((x * info.width) / 200)) *
+        info.channels;
+      expect([...data.subarray(pixel, pixel + 3)]).toEqual([129, 180, 238]);
+    }
+  }
+});
+
 test("sort the entire maintainer listing and retain the order across pages and periods", async ({
   page,
 }, info) => {
@@ -10,7 +36,7 @@ test("sort the entire maintainer listing and retain the order across pages and p
   });
   const chart = leaders.getByRole("img", { name: /Top 5 account for 1.99%/ });
   await expect(chart).toBeVisible();
-  await expect(chart.locator("circle")).toHaveCount(6);
+  await expect(chart.locator("g > * > title")).toHaveCount(6);
   await expect(leaders.locator("tbody tr")).toHaveCount(6);
   await expect(leaders.locator("tbody tr").last()).toContainText("98.01%");
   await expect(
@@ -55,8 +81,14 @@ test("sort the entire maintainer listing and retain the order across pages and p
     page.getByRole("link", { name: "Evan You's Profile", exact: true }),
   ).toHaveAttribute("href", "/user/yyx990803?period=last-month&sort=downloads");
   await expect(
-    page.getByRole("link", { name: "Fastest growing test runner", exact: true }),
-  ).toHaveAttribute("href", "/compare?a=jest&b=vitest&c=mocha&period=last-year&mode=growth");
+    page.getByRole("link", {
+      name: "Fastest growing test runner",
+      exact: true,
+    }),
+  ).toHaveAttribute(
+    "href",
+    "/compare?a=jest&b=vitest&c=mocha&period=last-year&mode=growth",
+  );
 });
 
 test("a single measured package fills the chart and unmeasured profiles have no slices", async ({

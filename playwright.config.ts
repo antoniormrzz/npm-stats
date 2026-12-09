@@ -27,6 +27,7 @@ export default defineConfig({
         NPMSTATS_REGISTRY: api,
         NPMSTATS_FILE_INDEX: api + "/file-index",
         NPMSTATS_PACKAGE_CDN: api + "/files",
+        NPMSTATS_PACKAGE_INDEX: api + "/package-index",
         NPMSTATS_DOWNLOADS: api,
         NPMSTATS_TIMEOUT_MS: "1000",
         GOOGLE_ANALYTICS_ID: "",

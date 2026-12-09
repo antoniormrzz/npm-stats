@@ -28,18 +28,26 @@ if (others > 0)
     color: "#516075",
     href: "",
   });
+// Paint the largest share as a ring underneath the other sectors. This also
+// covers a single-package profile without an SVG arc with identical endpoints.
+const base = categories.reduce((largest, row) =>
+  row.downloads > largest.downloads ? row : largest, categories[0]);
+const sliceTitle = (row: Ranked) =>
+  `${row.name} · ${share(row.downloads)} · ${row.downloads.toLocaleString("en-US")} downloads`;
+function point(count: number, radius: number) {
+  const angle = 2 * Math.PI * (count / total);
+  return `${100 + radius * Math.sin(angle)} ${100 - radius * Math.cos(angle)}`;
+}
 let consumed = 0;
-const slices = categories
-  .filter((row) => row.downloads > 0)
-  .map((row) => {
-    const start = consumed;
-    consumed += row.downloads;
-    return {
-      ...row,
-      offset: (100 * start) / total,
-      length: (100 * row.downloads) / total,
-    };
-  });
+const slices = categories.flatMap((row) => {
+  const start = consumed;
+  consumed += row.downloads;
+  if (row === base || !row.downloads) return [];
+  // Each remaining sector spans at most half a turn.
+  const path = `M ${point(start, 95)} A 95 95 0 0 1 ${point(consumed, 95)}
+                L ${point(consumed, 67)} A 67 67 0 0 0 ${point(start, 67)} Z`;
+  return [{ ...row, path }];
+});
 const groupLabel =
   leaders.length === 1 ? "Top package" : "Top " + leaders.length;
 ---
@@ -55,23 +63,14 @@ const groupLabel =
         aria-labelledby="share-title"
       >
         <title id="share-title">{groupLabel} account{leaders.length === 1 ? "s" : ""} for {share(leaderTotal)} of measured downloads. The table lists each share.</title>
-        <g transform="rotate(-90 100 100)" fill="none" stroke-width="28">
+        <g>
+          <circle cx="100" cy="100" r="81" fill="none" stroke={base.color} stroke-width="28">
+            <title>{sliceTitle(base)}</title>
+          </circle>
           {slices.map((slice) => (
-            <circle
-              cx="100"
-              cy="100"
-              r="81"
-              pathLength="100"
-              stroke={slice.color}
-              stroke-dasharray={
-                slice.length < 100
-                  ? slice.length + " " + (100 - slice.length)
-                  : undefined
-              }
-              stroke-dashoffset={-slice.offset}
-            >
-              <title>{slice.name} · {share(slice.downloads)} · {slice.downloads.toLocaleString("en-US")} downloads</title>
-            </circle>
+            <path d={slice.path} fill={slice.color}>
+              <title>{sliceTitle(slice)}</title>
+            </path>
           ))}
         </g>
         <text x="100" y="97" text-anchor="middle" class="chart-share">
@@ -138,7 +137,7 @@ const groupLabel =
     height: auto;
     display: block;
   }
-  .share-chart circle:hover {
+  .share-chart :is(circle, path):hover {
     filter: brightness(1.15);
   }
   .chart-share {

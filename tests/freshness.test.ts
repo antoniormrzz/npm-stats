@@ -274,4 +274,41 @@ test("shared portfolio JSON preserves source freshness and tolerates unavailable
   );
   await Promise.all(pending);
   assert.equal(entries.size, 1);
+
+  const failure = new Error("registry throttled");
+  const fallback = {
+    retainFor: (value: string[]) => (value.length ? 86_400_000 : 0),
+    onError: (error: unknown) => error === failure,
+  };
+  const loadListing = (load: () => Promise<string[]>) =>
+    measureFreshness(
+      () => sharedPortfolio("/list/profile", () => 300_000, load, fallback),
+      lifetime,
+    );
+  await loadListing(async () => ["demo"]);
+  await Promise.all(pending);
+  const cached = entries.get(
+    new URL("/list/profile", lifetime.dataCache.origin).href,
+  )!;
+  assert.match(cached.headers.get("Cache-Control")!, /max-age=86700\b/);
+  cached.headers.set("X-Fresh-Until", String(Date.now() - 10_000));
+  const throttled = async () => {
+    throw failure;
+  };
+  assert.deepEqual(await loadListing(throttled), { value: ["demo"], until: 0 });
+  await assert.rejects(
+    loadListing(async () => {
+      throw Error("bad listing");
+    }),
+    /bad listing/,
+  );
+  cached.headers.set("X-Fresh-Until", String(Date.now() - 86_400_001));
+  await assert.rejects(loadListing(throttled), failure);
+  await loadListing(async () => []);
+  await Promise.all(pending);
+  const empty = entries.get(
+    new URL("/list/profile", lifetime.dataCache.origin).href,
+  )!;
+  empty.headers.set("X-Fresh-Until", String(Date.now() - 1));
+  await assert.rejects(loadListing(throttled), failure);
 });

@@ -14,6 +14,17 @@ const histories = Object.fromEntries(
   ]),
 );
 const requests = new Map();
+const twigDownloads = {
+  twig: 2_170_086,
+  "common-api": 172,
+  "console-weather": 135,
+  "transit-api": 82,
+  "wolfram-alpha-api": 77,
+  "small-a": 65,
+  "small-b": 64,
+  "small-c": 62,
+  "small-d": 59,
+};
 const series = [
   { day: "2026-01-01", downloads: 10 },
   { day: "2026-01-02", downloads: 20 },
@@ -57,21 +68,53 @@ const server = createServer(async (req, res) => {
       "# Angular Material\n\nThe sources are in the [Angular Material](https://github.com/angular/components) repo.",
     );
   }
+  if (url.pathname === "/files/lowercase-readme@1.0.0/readme.md") {
+    res.setHeader("Content-Type", "text/markdown");
+    return res.end("# Lowercase Readme\n\nLoaded via jsDelivr flat index.");
+  }
+  if (url.pathname === "/files/jsdelivr-down-readme@1.0.0/README.md")
+    return send({}, 503);
   if (path.startsWith("/files/")) return send({}, 404);
+  if (path.startsWith("/package-index/")) {
+    if (url.search !== "?structure=flat") return send({}, 400);
+    if (url.pathname === "/package-index/lowercase-readme@1.0.0")
+      return send({
+        files: [
+          { name: "/docs/README.md" },
+          { name: "/README.png" },
+          { name: "/readme.md" },
+        ],
+      });
+    if (url.pathname === "/package-index/jsdelivr-down-readme@1.0.0")
+      return send({}, 503);
+    return send({ files: [{ name: "/index.js" }] });
+  }
   if (path === "/health") return send(true);
   if (path === "/requests") return send(Object.fromEntries(requests));
   requests.set(req.url, (requests.get(req.url) || 0) + 1);
   if (path.startsWith("/head-only-"))
     return send({}, req.method === "HEAD" ? 200 : 405);
+  if (url.pathname === "/file-index/jsdelivr-down-readme@1.0.0/readme.md") {
+    res.setHeader("Content-Type", "text/markdown");
+    return res.end("# Unpkg Fallback\n\nRecovered when jsDelivr failed.");
+  }
+  if (
+    url.pathname === "/file-index/jsdelivr-down-readme@1.0.0/" &&
+    url.search === "?meta"
+  )
+    return send({
+      files: [{ path: "/index.js" }, { path: "/readme.md" }],
+    });
   if (path.startsWith("/file-index/limit-demo"))
     return send({ files: [{ path: "/" + "z".repeat(524288) }] });
   if (path.startsWith("/file-index/type-outage")) return send({}, 503);
-  if (path.startsWith("/file-index/"))
+  if (path.startsWith("/file-index/") && url.search === "?meta")
     return send({
       files: [
         { path: path.includes("history-tool") ? "/index.d.ts" : "/index.js" },
       ],
     });
+  if (path.startsWith("/file-index/")) return send({}, 404);
   if (path.startsWith("/@types/") && path.endsWith("/latest")) {
     if (path === "/@types/community-demo/latest")
       return send({ name: "@types/community-demo", version: "2.0.1" });
@@ -247,9 +290,21 @@ const server = createServer(async (req, res) => {
       });
     }
     const user = term.slice("maintainer:".length);
-    if (["bench-large", "bench-5000"].includes(user)) {
-      const total = user === "bench-large" ? 1072 : 5000;
+    if (["bench-large", "bench-5000", "throttled-portfolio"].includes(user)) {
+      const total = {
+        "bench-large": 1072,
+        "bench-5000": 5000,
+        "throttled-portfolio": 3123,
+      }[user];
       const from = Number(url.searchParams.get("from"));
+      if (
+        user === "throttled-portfolio" &&
+        from === 2500 &&
+        requests.get(req.url) <= 3
+      ) {
+        res.setHeader("Retry-After", "0");
+        return send({}, 429);
+      }
       return send({
         total,
         objects: Array.from(
@@ -330,17 +385,19 @@ const server = createServer(async (req, res) => {
       });
     }
     const names =
-      user === "annual-example"
-        ? ["bower"]
-        : user === "badcounts"
-          ? ["fail-point"]
-          : user === "many"
-            ? Array.from({ length: 251 }, (_, i) => "item-" + i)
-            : user === "scoped"
-              ? ["@demo/tool"]
-              : user === "none"
-                ? []
-                : ["demo", "@demo/tool"];
+      user === "twig-example"
+        ? Object.keys(twigDownloads)
+        : user === "annual-example"
+          ? ["bower"]
+          : user === "badcounts"
+            ? ["fail-point"]
+            : user === "many"
+              ? Array.from({ length: 251 }, (_, i) => "item-" + i)
+              : user === "scoped"
+                ? ["@demo/tool"]
+                : user === "none"
+                  ? []
+                  : ["demo", "@demo/tool"];
     const offset = Number(url.searchParams.get("from"));
     return send({
       total: names.length,
@@ -484,11 +541,29 @@ const server = createServer(async (req, res) => {
       names.length === 1
         ? { downloads: 60, start, end: "2026-01-03" }
         : Object.fromEntries(
-            names.map((n) => [n, { downloads: 60, start, end: "2026-01-03" }]),
+            names.map((n) => [
+              n,
+              {
+                downloads: names[0] === "twig" ? twigDownloads[n] : 60,
+                start,
+                end: "2026-01-03",
+              },
+            ]),
           ),
     );
   }
   const fixture = examples.manifests[path.slice(1)];
+  if (path === "/canary-only")
+    return send({
+      "dist-tags": { canary: "2.0.0-canary.1" },
+      versions: {
+        "2.0.0-canary.1": {
+          description: "Canary-only release",
+          repository: "github:demo/canary-pkg",
+        },
+      },
+      readme: "# Canary Only",
+    });
   if (path === "/large-readme-preview")
     return send({
       "dist-tags": { latest: "1.0.0" },
@@ -542,7 +617,10 @@ const server = createServer(async (req, res) => {
     },
     homepage: "https://example.org",
     readme:
-      path === "/typescript" || path === "/missing-readme"
+      path === "/typescript" ||
+      path === "/missing-readme" ||
+      path === "/lowercase-readme" ||
+      path === "/jsdelivr-down-readme"
         ? ""
         : "# Usage\n\nPackage documentation.\n\n```js\nconst total = 60;\n```\n\n![Example](media/demo.png)",
   });

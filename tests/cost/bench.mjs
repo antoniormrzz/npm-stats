@@ -48,6 +48,7 @@ try {
     NPMSTATS_DOWNLOADS: api,
     NPMSTATS_FILE_INDEX: api + "/file-index",
     NPMSTATS_PACKAGE_CDN: api + "/files",
+    NPMSTATS_PACKAGE_INDEX: api + "/package-index",
     GOOGLE_ANALYTICS_ID: "",
   };
   let app;

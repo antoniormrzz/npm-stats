@@ -62,6 +62,7 @@ try {
       NPMSTATS_DOWNLOADS: api,
       NPMSTATS_FILE_INDEX: api + "/file-index",
       NPMSTATS_PACKAGE_CDN: api + "/files",
+      NPMSTATS_PACKAGE_INDEX: api + "/package-index",
     },
   };
   const options = convertV4MiniflareOptions(workerConfig);
@@ -263,9 +264,28 @@ try {
   console.log(
     "5,000-package profile upstream reads: cold 59; fresh isolate, different sort/page 0; new period 39.",
   );
-  const firstVisit = await (await get("/user/first-load-timeout-worker")).text();
+  const firstVisit = await (
+    await get("/user/first-load-timeout-worker")
+  ).text();
   assert.match(firstVisit, /1,620/);
   assert.match(firstVisit, /Export top 27 CSV/);
+  const limited = await fetchPage("/user/throttled-portfolio");
+  assert.equal(limited.status, 502);
+  assert.equal(limited.headers.get("cache-control"), "no-store");
+  assert.doesNotMatch(await limited.text(), /Export top/);
+  await worker.dispose();
+  worker = new Miniflare(options);
+  const resume = reads.length;
+  const recovered = await (await get("/user/throttled-portfolio")).text();
+  assert.match(recovered, /3094 measured/);
+  assert.deepEqual(
+    reads
+      .slice(resume)
+      .filter((p) => p.startsWith("/-/v1/search?"))
+      .map((p) => Number(new URLSearchParams(p.split("?")[1]).get("from"))),
+    [2500, 2750, 3000],
+    "resume the npm listing after cooldown without refetching completed pages",
+  );
   const sum = (values) => values.reduce((n, v) => n + v.length, 0);
   console.log(
     "Worker modules:",

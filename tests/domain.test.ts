@@ -8,6 +8,8 @@ import {
   pageOf,
   pageItems,
   packageInfo,
+  primaryVersion,
+  repoUrl,
   installCommand,
 } from "../src/domain/packages.ts";
 import { createCache } from "../src/server/cache.ts";
@@ -193,5 +195,136 @@ test("README paths follow the selected repository even if only the root metadata
       },
     }).directory,
     "",
+  );
+});
+
+test("repository parsing accepts GitHub shorthands, www URLs, and safe monorepo directories", () => {
+  const fromRepo = (repository: unknown, bugs?: unknown) =>
+    packageInfo({
+      "dist-tags": { latest: "1.0.0" },
+      versions: {
+        "1.0.0": {
+          repository: repository as never,
+          bugs: bugs as never,
+        },
+      },
+    });
+  for (const input of [
+    "github:expressjs/express",
+    "github:expressjs/express#main",
+    "github:expressjs/express.git",
+    "expressjs/express",
+    "expressjs/express#v5",
+    "expressjs/express.git",
+    "https://www.github.com/expressjs/express",
+    "git+ssh://git@github.com:expressjs/express.git",
+    { url: "github:expressjs/express" },
+  ])
+    assert.equal(
+      fromRepo(input).repo,
+      "https://github.com/expressjs/express",
+      String(input),
+    );
+
+  const mono = fromRepo({
+    url: "github:example/mono",
+    directory: "packages/widget",
+  });
+  assert.equal(mono.repo, "https://github.com/example/mono");
+  assert.equal(mono.directory, "packages/widget");
+
+  const merged = packageInfo({
+    "dist-tags": { latest: "1.0.0" },
+    versions: { "1.0.0": { repository: "example/mono" } },
+    repository: {
+      url: "https://github.com/example/mono",
+      directory: "packages/core",
+    },
+  });
+  assert.equal(merged.repo, "https://github.com/example/mono");
+  assert.equal(merged.directory, "packages/core");
+
+  for (const rejected of [
+    "gitlab:example/repo",
+    "bitbucket:example/repo",
+    "https://gitlab.com/example/repo",
+    "gitlab.com/example/repo",
+    "example/repo/extra",
+    "example/..",
+  ])
+    assert.equal(fromRepo(rejected).repo, "", rejected);
+  assert.equal(fromRepo(undefined, { url: "example/repo" }).repo, "");
+
+  assert.equal(repoUrl("", "packages/a"), "");
+  assert.equal(
+    repoUrl("https://github.com/demo/project"),
+    "https://github.com/demo/project",
+  );
+  assert.equal(
+    repoUrl("https://github.com/demo/project", "packages/compiler"),
+    "https://github.com/demo/project/tree/HEAD/packages/compiler",
+  );
+  assert.equal(
+    repoUrl("https://github.com/demo/project", "/./packages\\my pkg/"),
+    "https://github.com/demo/project/tree/HEAD/packages/my%20pkg",
+  );
+  assert.equal(
+    repoUrl("https://github.com/demo/project", "../../other/repo"),
+    "https://github.com/demo/project",
+  );
+  assert.equal(
+    repoUrl("https://github.com/demo/project", "packages/../secret"),
+    "https://github.com/demo/project",
+  );
+});
+
+test("primaryVersion falls back cleanly beyond latest and beta dist-tags", () => {
+  assert.equal(
+    primaryVersion(
+      { latest: "2.0.0", beta: "3.0.0-beta.1", next: "3.0.0-next.1" },
+      { "2.0.0": {}, "3.0.0-beta.1": {}, "3.0.0-next.1": {} },
+    ),
+    "2.0.0",
+  );
+  assert.equal(
+    primaryVersion(
+      { beta: "3.0.0-beta.1", next: "3.0.0-next.1" },
+      { "3.0.0-beta.1": {}, "3.0.0-next.1": {} },
+    ),
+    "3.0.0-beta.1",
+  );
+  assert.equal(
+    primaryVersion(
+      { canary: "0.0.0-canary.4" },
+      { "0.0.0-canary.4": {} },
+    ),
+    "0.0.0-canary.4",
+  );
+  assert.equal(
+    primaryVersion(
+      { latest: "9.9.9", next: "1.0.0-next.1" },
+      { "1.0.0-next.1": {} },
+    ),
+    "1.0.0-next.1",
+  );
+  assert.equal(
+    primaryVersion({}, { "0.1.0": {}, "0.2.0": {} }),
+    "0.2.0",
+  );
+  assert.equal(primaryVersion({ next: "4.0.0-next.2" }), "4.0.0-next.2");
+  assert.equal(
+    packageInfo({
+      "dist-tags": { canary: "2.0.0-canary.1" },
+      versions: { "2.0.0-canary.1": { description: "Canary build" } },
+    }).version,
+    "2.0.0-canary.1",
+  );
+  assert.throws(
+    () =>
+      packageInfo({
+        "dist-tags": { latest: "1.0.0" },
+        versions: {},
+      }),
+    /Missing published version/,
   );
 });

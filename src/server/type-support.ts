@@ -1,7 +1,7 @@
-import { createCache } from "./cache";
-import { boundedText } from "./response-body";
-import { fetchProvider } from "./provider-fetch";
-import { communityName, type TypeManifest } from "../domain/type-evidence";
+import { createCache } from "./cache.ts";
+import { boundedText } from "./response-body.ts";
+import { Missing, registryResponse } from "./npm.ts";
+import { communityName, type TypeManifest } from "../domain/type-evidence.ts";
 type Evidence = { label: string; community?: string; version?: string };
 const cached = createCache<Evidence>({
   ttl: (v) =>
@@ -15,14 +15,12 @@ const cached = createCache<Evidence>({
   staleFor: 0,
 });
 async function limitedJson(url: string, limit: number) {
-  const res = await fetchProvider(url, { signal: AbortSignal.timeout(4000) });
-  if (res.status === 404) {
-    await res.body?.cancel();
-    return null;
-  }
-  if (!res.ok || !res.body) {
-    await res.body?.cancel();
-    throw Error("Metadata unavailable");
+  let res: Response;
+  try {
+    res = await registryResponse(url, { signal: AbortSignal.timeout(4000) });
+  } catch (error) {
+    if (error instanceof Missing) return null;
+    throw error;
   }
   return JSON.parse(await boundedText(res, limit));
 }
@@ -67,7 +65,7 @@ export async function verifyTypes(
               typeof f?.path === "string" && f.path.startsWith("/"),
           )
         )
-          label = (await import("../domain/type-files")).bundledTypes(
+          label = (await import("../domain/type-files.ts")).bundledTypes(
             name,
             manifest,
             listing.files.map((f: { path: string }) => f.path),

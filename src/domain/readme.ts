@@ -1,6 +1,31 @@
 import { detailUrl, nameFromPath } from "./packages.ts";
 import { resolveSiteUrl } from "./links.ts";
 
+const readmeExtensions = ["md", "markdown", "mdown", "mkd", "mkdn", "txt", ""];
+export const readmeFilenamePattern =
+  /^readme(?:\.(md|markdown|mdown|mkd|mkdn|txt))?$/i;
+
+export function pickReadmeFile(paths: readonly unknown[]): string | undefined {
+  let best: string | undefined;
+  let bestRank = Infinity;
+  for (const entry of paths) {
+    if (typeof entry !== "string") continue;
+    const name = entry.startsWith("/") ? entry.slice(1) : entry;
+    if (!name || name.includes("/") || name.includes("\\") || name.length > 64)
+      continue;
+    const match = name.match(readmeFilenamePattern);
+    if (!match) continue;
+    const ext = (match[1] ?? "").toLowerCase();
+    const rank =
+      readmeExtensions.indexOf(ext) * 2 + (name === "README.md" ? 0 : 1);
+    if (rank < bestRank || (rank === bestRank && best && name < best)) {
+      best = name;
+      bestRank = rank;
+    }
+  }
+  return best;
+}
+
 export function readmeLinkUrl(
   href: string | undefined,
   currentPackage: string,

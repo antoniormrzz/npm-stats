@@ -1,17 +1,23 @@
 ---
 import { linkAttributes } from "../domain/links";
+import { repoUrl } from "../domain/packages";
 import { CurrencyDollarIcon, HomeIcon } from "@heroicons/react/20/solid";
 interface Props {
   name: string;
   funding: { href: string; label: string }[];
   repo?: string;
+  directory?: string;
   home?: string;
 }
-const { name, repo, home, funding } = Astro.props;
+const { name, repo, directory, home, funding } = Astro.props;
 const links = [
   { label: "npm", mark: "npm", href: "https://www.npmjs.com/package/" + name },
   { label: "Homepage", Icon: HomeIcon, href: home },
-  { label: "GitHub repository", mark: "github", href: repo },
+  {
+    label: "GitHub repository",
+    mark: "github",
+    href: repoUrl(repo ?? "", directory),
+  },
   {
     label: "Snyk",
     mark: "snyk",

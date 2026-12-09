@@ -92,29 +92,54 @@ const validDate = (value?: string) =>
   value && Number.isFinite(Date.parse(value)) ? value : undefined;
 export const avatarUrl = (name: string) =>
   "https://api.dicebear.com/8.x/thumbs/png?seed=" + encodeURIComponent(name);
+export function primaryVersion(
+  tags?: Record<string, string>,
+  versions?: Record<string, unknown>,
+) {
+  const has = (v: unknown): v is string =>
+    typeof v === "string" && !!v && (!versions || Object.hasOwn(versions, v));
+  if (tags) {
+    if (has(tags.latest)) return tags.latest;
+    if (has(tags.beta)) return tags.beta;
+    for (const v of Object.values(tags)) if (has(v)) return v;
+  }
+  if (versions) return Object.keys(versions).at(-1);
+  return undefined;
+}
+export function repoUrl(repo: string, directory = "") {
+  if (!repo) return "";
+  const segments = directory
+    .replace(/\\/g, "/")
+    .split("/")
+    .filter((s) => s && s !== ".");
+  if (!segments.length || segments.includes("..")) return repo;
+  return repo + "/tree/HEAD/" + segments.map(encodeURIComponent).join("/");
+}
 export function packageInfo(metadata: Metadata) {
   const tags = metadata["dist-tags"];
-  const version = tags.latest || tags.beta;
-  const manifest = metadata.versions[version];
-  if (!manifest) throw new Error("Missing published version");
+  const version = primaryVersion(tags, metadata.versions);
+  const manifest = version ? metadata.versions[version] : undefined;
+  if (!version || !manifest) throw new Error("Missing published version");
   const home = [metadata.homepage, manifest.homepage].find(
     (url) => url && /^https?:\/\//i.test(url),
   );
   const repositories = [
-    manifest.repository,
-    metadata.repository,
-    manifest.bugs,
-    metadata.bugs,
+    { entry: manifest.repository, shorthand: true },
+    { entry: metadata.repository, shorthand: true },
+    { entry: manifest.bugs, shorthand: false },
+    { entry: metadata.bugs, shorthand: false },
   ];
   let repo = "";
   let directory = "";
-  for (const entry of repositories) {
-    const url = typeof entry === "string" ? entry : entry?.url;
+  for (const { entry, shorthand } of repositories) {
+    const url = (typeof entry === "string" ? entry : entry?.url)?.trim();
     const match =
       typeof url === "string" &&
-      url.match(
-        /^(?:(?:git\+)?(?:https?|git|ssh):\/\/(?:git@)?github\.com\/|(?:git@)?github\.com[:/])([\w-]+)\/([\w.-]+)(?:[/?#]|$)/i,
-      );
+      (url.match(
+        /^(?:(?:git\+)?(?:https?|git|ssh):\/\/(?:git@)?(?:www\.)?github\.com[:/]|(?:git@)?(?:www\.)?github\.com[:/])([\w-]+)\/([\w.-]+)(?:[/?#]|$)/i,
+      ) ||
+        (shorthand &&
+          url.match(/^(?:github:)?([\w-]+)\/([\w.-]+)(?:#.*)?$/i)));
     if (!match) continue;
     const project = match[2].replace(/\.git$/i, "");
     if (!project || project === "." || project === "..") continue;
@@ -123,6 +148,7 @@ export function packageInfo(metadata: Metadata) {
     if (
       repo === address &&
       typeof entry === "object" &&
+      entry !== null &&
       "directory" in entry &&
       typeof entry.directory === "string" &&
       entry.directory

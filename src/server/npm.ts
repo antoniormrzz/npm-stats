@@ -1,5 +1,5 @@
-import { monthlyPortfolio } from "../domain/reach";
-import { maintainerCredit, type Listing } from "../domain/listings";
+import { monthlyPortfolio } from "../domain/reach.ts";
+import { maintainerCredit, type Listing } from "../domain/listings.ts";
 import {
   releaseCatalog,
   releaseIndex,
@@ -11,22 +11,27 @@ import {
   type Release,
   type ReleaseGraph,
   type Snapshot as ReleaseSnapshot,
-} from "../domain/releases";
-import { retryAfterTime } from "../domain/retry";
+} from "../domain/releases.ts";
+import { retryAfterTime } from "../domain/retry.ts";
 import { createHash } from "node:crypto";
-import { sharedPortfolio } from "./portfolio-cache";
-import { limitFreshness } from "./freshness";
-import { fetchProvider } from "./provider-fetch";
-import { BodyLimit, boundedText } from "./response-body";
-import { createCache } from "./cache";
+import { sharedPortfolio } from "./portfolio-cache.ts";
+import { limitFreshness } from "./freshness.ts";
+import { BodyLimit, boundedText } from "./response-body.ts";
+import { fetchProvider } from "./provider-fetch.ts";
+import { createCache } from "./cache.ts";
+import {
+  pickReadmeFile,
+  readmeFilenamePattern,
+} from "../domain/readme.ts";
 import {
   hasReadme,
   packageInfo,
+  primaryVersion,
   validName,
   type Metadata,
   type Manifest,
   type Period,
-} from "../domain/packages";
+} from "../domain/packages.ts";
 
 import {
   batches,
@@ -36,7 +41,7 @@ import {
   type Point,
   type Ranked,
   type Window,
-} from "../domain/statistics";
+} from "../domain/statistics.ts";
 
 export const registry =
   process.env.NPMSTATS_REGISTRY || "https://registry.npmjs.org";
@@ -89,36 +94,138 @@ const readmeFiles = createCache<string | null>({
   staleFor: 0,
   bytes: { max: 2 * 1024 * 1024, size: (text) => 2 * (text?.length ?? 0) },
 });
-async function publishedReadme(name: string, version: string, filename = "") {
+type ReadmeRead =
+  | { kind: "ok"; text: string }
+  | { kind: "missing" }
+  | { kind: "error" };
+
+async function readReadmeUrl(url: string): Promise<ReadmeRead> {
+  try {
+    const response = await registryResponse(url, {
+      signal: AbortSignal.timeout(5000),
+    });
+    const type = response.headers.get("Content-Type")?.toLowerCase() ?? "";
+    if (type.includes("application/json") || type.includes("text/html")) {
+      await response.body?.cancel();
+      return { kind: "missing" };
+    }
+    const text = await boundedText(response, 1024 * 1024);
+    return hasReadme(text) ? { kind: "ok", text } : { kind: "missing" };
+  } catch (error) {
+    if (error instanceof Missing || error instanceof BodyLimit)
+      return { kind: "missing" };
+    return { kind: "error" };
+  }
+}
+
+async function listPackageFiles(
+  url: string,
+  extract: (body: unknown) => unknown[] | undefined,
+): Promise<
+  { kind: "ok"; files: unknown[] } | { kind: "missing" } | { kind: "error" }
+> {
+  try {
+    const body = await json<unknown>(url, 4000, 512 * 1024);
+    const files = extract(body);
+    if (!Array.isArray(files) || files.length > 10_000)
+      return { kind: "error" };
+    return { kind: "ok", files };
+  } catch (error) {
+    if (error instanceof Missing) return { kind: "missing" };
+    return { kind: "error" };
+  }
+}
+
+export async function publishedReadme(
+  name: string,
+  version: string,
+  filename = "",
+) {
   const cdn =
     process.env.NPMSTATS_PACKAGE_CDN || "https://cdn.jsdelivr.net/npm";
-  // jsDelivr requires the literal @scope/package separator.
+  const jsdelivrIndex =
+    process.env.NPMSTATS_PACKAGE_INDEX ||
+    (process.env.NPMSTATS_PACKAGE_CDN
+      ? cdn + "/index"
+      : "https://data.jsdelivr.com/v1/packages/npm");
+  const unpkg = process.env.NPMSTATS_FILE_INDEX || "https://unpkg.com";
+  // Both jsDelivr and unpkg require the literal @scope/package separator.
   const pkg = name.startsWith("@")
     ? "@" + name.slice(1).split("/").map(encodeURIComponent).join("/")
     : encodeURIComponent(name);
-  const file = /^readme(?:[.][a-z0-9]+)?$/i.test(filename)
+  const ref = pkg + "@" + encodeURIComponent(version);
+  const initialFile = readmeFilenamePattern.test(filename)
     ? filename
     : "README.md";
-  const url =
-    cdn +
-    "/" +
-    pkg +
-    "@" +
-    encodeURIComponent(version) +
-    "/" +
-    encodeURIComponent(file);
+  const cacheKey = `${cdn}|${jsdelivrIndex}|${unpkg}|${ref}|${initialFile}`;
+  const fileUrl = (base: string, file: string) =>
+    base + "/" + ref + "/" + encodeURIComponent(file);
+
   try {
     return (
-      (await readmeFiles(url, async () => {
-        const response = await registryResponse(url, {
-          signal: AbortSignal.timeout(5000),
-        }).catch((error) => {
-          if (error instanceof Missing) return null;
-          throw error;
-        });
-        if (!response) return null;
-        const text = await boundedText(response, 1024 * 1024);
-        return hasReadme(text) ? text : null;
+      (await readmeFiles(cacheKey, async () => {
+        let failed = false;
+        let discovered: string | undefined;
+
+        const first = await readReadmeUrl(fileUrl(cdn, initialFile));
+        if (first.kind === "ok") return first.text;
+        if (first.kind === "error") failed = true;
+
+        if (first.kind === "missing") {
+          const listing = await listPackageFiles(
+            jsdelivrIndex + "/" + ref + "?structure=flat",
+            (body) =>
+              (body as { files?: { name?: unknown }[] } | null)?.files?.map(
+                (f) => f?.name,
+              ),
+          );
+          if (listing.kind === "ok") {
+            discovered = pickReadmeFile(listing.files);
+            if (!discovered) return null;
+            if (discovered !== initialFile) {
+              const alt = await readReadmeUrl(fileUrl(cdn, discovered));
+              if (alt.kind === "ok") return alt.text;
+              if (alt.kind === "missing") return null;
+              failed = true;
+            } else {
+              failed = true;
+            }
+          } else {
+            failed = true;
+          }
+        }
+
+        if (failed) {
+          const candidate = discovered ?? initialFile;
+          const direct = await readReadmeUrl(fileUrl(unpkg, candidate));
+          if (direct.kind === "ok") return direct.text;
+          if (direct.kind === "missing" && !discovered) {
+            const listing = await listPackageFiles(
+              unpkg + "/" + ref + "/?meta",
+              (body) =>
+                (body as { files?: { path?: unknown }[] } | null)?.files?.map(
+                  (f) => f?.path,
+                ),
+            );
+            if (listing.kind === "ok") {
+              const found = pickReadmeFile(listing.files);
+              if (!found) return null;
+              if (found !== candidate) {
+                const alt = await readReadmeUrl(fileUrl(unpkg, found));
+                if (alt.kind === "ok") return alt.text;
+                if (alt.kind === "missing") return null;
+                throw Error("README unavailable");
+              }
+              return null;
+            }
+            if (listing.kind === "missing") return null;
+            throw Error("README unavailable");
+          }
+          if (direct.kind === "missing") return null;
+          throw Error("README unavailable");
+        }
+
+        return null;
       })) ?? undefined
     );
   } catch {
@@ -236,9 +343,7 @@ export function getPackageMetadata(name: string) {
         if (!(error instanceof BodyLimit)) throw error;
       }
       const tag =
-        compact?.["dist-tags"].latest ||
-        compact?.["dist-tags"].beta ||
-        "latest";
+        primaryVersion(compact?.["dist-tags"], compact?.versions) || "latest";
       const manifest = await json<Manifest & { version: string; name: string }>(
         url + "/" + encodeURIComponent(tag),
       );
@@ -292,9 +397,8 @@ export async function getPreviewVersion(name: string) {
       timeoutMs,
       256 * 1024,
     );
-    const version = tags.latest || tags.beta;
-    if (typeof version !== "string" || !version)
-      throw Error("Missing published version");
+    const version = primaryVersion(tags);
+    if (!version) throw Error("Missing published version");
     return version;
   });
 }
@@ -345,63 +449,94 @@ const counts = createCache<Snapshot>({
 });
 async function listPackages(name: string) {
   const deadline = Date.now() + timeoutMs;
-  const search = (from: number) => {
-    const q = new URLSearchParams({
-      text: "maintainer:" + name,
-      size: "250",
-      from: String(from),
-      quality: "0.0",
-      maintenance: "0.0",
-      popularity: "1.0",
-    });
-    const remaining = deadline - Date.now();
-    if (remaining <= 0)
-      throw new TemporaryFailure("Maintainer listing timed out");
-    return json<SearchResult>(registry + "/-/v1/search?" + q, remaining);
-  };
+  const path =
+    "/list-pages/" + portfolioNamespace + "/" + encodeURIComponent(name);
+  const search = (from: number, generation = "") =>
+    sharedPortfolio(
+      path + "/" + from + generation,
+      // Single-page listings are already stored by portfolio().
+      (page) => (page.total > 250 ? 300_000 : undefined),
+      async () => {
+        const q = new URLSearchParams({
+          text: "maintainer:" + name,
+          size: "250",
+          from: String(from),
+          quality: "0.0",
+          maintenance: "0.0",
+          popularity: "1.0",
+        });
+        const result = await retryJson<SearchResult>(
+          registry + "/-/v1/search?" + q,
+          deadline,
+        );
+        if (
+          !Number.isSafeInteger(result.total) ||
+          result.total < 0 ||
+          result.total > 10_000 ||
+          !Array.isArray(result.objects) ||
+          result.objects.length > 250
+        )
+          throw Error("Invalid maintainer listing");
+        let creditSource:
+          | { pkg: string; version: string; email: string; downloads: number }
+          | undefined;
+        const rows = result.objects.map(({ package: p, downloads }) => {
+          if (!validName(p.name, "package"))
+            throw Error("Invalid package in maintainer listing");
+          const score = downloads?.monthly ?? 0;
+          if (
+            p.version &&
+            (!creditSource || score > creditSource.downloads)
+          ) {
+            const account = p.maintainers?.find((m) => m.username === name);
+            if (typeof account?.email === "string" && account.email.trim())
+              creditSource = {
+                pkg: p.name,
+                version: p.version,
+                email: account.email,
+                downloads: score,
+              };
+          }
+          return {
+            name: p.name,
+            date: p.date,
+            version: p.version,
+            monthly: downloads?.monthly,
+          };
+        });
+        return { total: result.total, rows, creditSource };
+      },
+    );
   const first = await search(0);
   const entries = new Map<string, Listing>();
   const monthly = new Map<string, number | undefined>();
-  let creditSource:
-    | { pkg: string; version: string; email: string; downloads: number }
-    | undefined;
-  function collect(result: SearchResult) {
-    if (
-      !Number.isSafeInteger(result.total) ||
-      result.total < 0 ||
-      result.total > 10_000 ||
-      !Array.isArray(result.objects) ||
-      result.objects.length > 250
-    )
-      throw Error("Invalid maintainer listing");
-    for (const { package: p, downloads } of result.objects) {
-      if (!validName(p.name, "package"))
-        throw Error("Invalid package in maintainer listing");
-      entries.set(p.name, { name: p.name, date: p.date, version: p.version });
-      monthly.set(p.name, downloads?.monthly);
-      const score = downloads?.monthly ?? 0;
-      if (
-        p.version &&
-        (!creditSource || score > creditSource.downloads)
-      ) {
-        const account = p.maintainers?.find((m) => m.username === name);
-        if (typeof account?.email === "string" && account.email.trim())
-          creditSource = {
-            pkg: p.name,
-            version: p.version,
-            email: account.email,
-            downloads: score,
-          };
-      }
+  let creditSource = first.creditSource;
+  function collect(page: typeof first) {
+    for (const { monthly: downloads, ...entry } of page.rows) {
+      entries.set(entry.name, entry);
+      monthly.set(entry.name, downloads);
     }
+    if (
+      page.creditSource &&
+      (!creditSource || page.creditSource.downloads > creditSource.downloads)
+    )
+      creditSource = page.creditSource;
   }
   collect(first);
-  for (let from = 250; from < first.total; from += 250) {
-    const batch = await search(from);
-    const before = entries.size;
-    collect(batch);
-    if (entries.size === before)
-      throw Error("Maintainer listing stopped advancing");
+  if (first.total > 250) {
+    // Reuse completed pages after a rate limit, including on a fresh Worker.
+    const generation =
+      "/" +
+      fingerprint(
+        JSON.stringify([first.total, first.rows.map((row) => row.name)]),
+      );
+    for (let from = 250; from < first.total; from += 250) {
+      const batch = await search(from, generation);
+      const before = entries.size;
+      collect(batch);
+      if (entries.size === before)
+        throw Error("Maintainer listing stopped advancing");
+    }
   }
   return {
     entries: [...entries.values()],
@@ -419,6 +554,10 @@ async function portfolio(name: string) {
     "/list/" + portfolioNamespace + "/" + encodeURIComponent(name),
     listingTtl,
     () => listPackages(name),
+    {
+      retainFor: (listing) => (listing.entries.length ? 86_400_000 : 0),
+      onError: retryableNpmFailure,
+    },
   );
   const eligible = result.entries
     .map((row) => row.name)
@@ -433,7 +572,7 @@ async function portfolio(name: string) {
     batchOrder: fingerprint(JSON.stringify(eligible)),
   };
 }
-function retryablePointFailure(error: unknown) {
+function retryableNpmFailure(error: unknown) {
   return (
     error instanceof TemporaryFailure ||
     error instanceof TypeError ||
@@ -441,19 +580,17 @@ function retryablePointFailure(error: unknown) {
   );
 }
 
-async function pointGroup(url: string, deadline: number) {
-  type Result = Point | Record<string, Point | null>;
+async function retryJson<T>(url: string, deadline: number): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     const remaining = deadline - Date.now();
-    if (remaining <= 0)
-      throw new TemporaryFailure("Download snapshot timed out");
+    if (remaining <= 0) throw new TemporaryFailure("npm request timed out");
     // Leave time for a second fetch if the first connection stalls.
     const reserve =
       attempt === 1 ? Math.min(2000, Math.floor(remaining / 2)) : 0;
     try {
-      return await json<Result>(url, remaining - reserve);
+      return await json<T>(url, remaining - reserve);
     } catch (error) {
-      if (attempt === 3 || !retryablePointFailure(error)) throw error;
+      if (attempt === 3 || !retryableNpmFailure(error)) throw error;
       let wait = 100 * attempt;
       if (error instanceof RateLimit) {
         const retryAt = retryAfter.get(new URL(url).origin) ?? 0;
@@ -479,7 +616,10 @@ async function measureGroup(
     names.map(encodeURIComponent).join(",");
   let payload;
   try {
-    payload = await pointGroup(url, deadline);
+    payload = await retryJson<Point | Record<string, Point | null>>(
+      url,
+      deadline,
+    );
   } catch (error) {
     if (error instanceof Missing && names.length === 1) return { rows: [] };
     throw error;
@@ -551,7 +691,7 @@ async function snapshot(
       if (
         measured.size &&
         retained <= 128 * 1024 &&
-        retryablePointFailure(failure.reason)
+        retryableNpmFailure(failure.reason)
       ) {
         interrupted.set(key, progress);
         if (interrupted.size > 16)
@@ -581,9 +721,9 @@ async function snapshot(
 
 // One pinned manifest can supply a credit for multiple readers and periods.
 const releaseAuthors = createCache<Manifest["author"] | null>({
-  bytes: { max: 256 * 1024, size: (v) => 2 * JSON.stringify(v).length },
   ttl: (value) => (value === null ? 30_000 : 86_400_000),
   staleFor: 0,
+  bytes: { max: 256 * 1024, size: (v) => 2 * JSON.stringify(v).length },
 });
 async function displayName(
   handle: string,

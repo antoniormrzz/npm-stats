@@ -5,9 +5,12 @@ interface Props {
   mobile?: boolean;
 }
 const { mobile = false } = Astro.props;
+const path = Astro.url.pathname.replace(/\/+$/, "") || "/";
 const links = [
   { label: "About", href: "/about", Icon: InformationCircleIcon },
-  { label: "Sponsor", href: "/sponsor", Icon: HeartIcon },
+  ...(path === "/" || path === "/about"
+    ? [{ label: "Sponsor", href: "/sponsor", Icon: HeartIcon }]
+    : []),
 ];
 ---
 
@@ -31,7 +34,7 @@ const links = [
 {links.map(({ label, href, Icon }) => (
   <a
     href={href}
-    aria-current={Astro.url.pathname === href ? "page" : undefined}
+    aria-current={path === href ? "page" : undefined}
   >
     <Icon aria-hidden="true" />
     {label}

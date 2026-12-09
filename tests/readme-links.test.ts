@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { linkAttributes } from "../src/domain/links.ts";
-import { readmeLinkUrl } from "../src/domain/readme.ts";
+import { pickReadmeFile, readmeLinkUrl } from "../src/domain/readme.ts";
 
 const repo = "https://github.com/example/tool";
 const link = (href: string) => readmeLinkUrl(href, "current", repo, "docs");
@@ -74,4 +74,43 @@ test("only external web destinations get new-tab attributes", () => {
       "aria-describedby": "opens-in-new-tab",
     });
   }
+});
+
+test("pickReadmeFile handles casing, extensions, priority, and ignores nested or non-README files", () => {
+  assert.equal(pickReadmeFile(["/index.js", "/readme.md"]), "readme.md");
+  assert.equal(pickReadmeFile(["/index.js", "/Readme.md"]), "Readme.md");
+  assert.equal(pickReadmeFile(["/index.js", "/README.MD"]), "README.MD");
+  assert.equal(
+    pickReadmeFile(["/index.js", "/README.markdown"]),
+    "README.markdown",
+  );
+  assert.equal(pickReadmeFile(["/index.js", "/README"]), "README");
+  assert.equal(
+    pickReadmeFile(["/docs/README.md", "/README.txt", "/readme.md"]),
+    "readme.md",
+  );
+  assert.equal(
+    pickReadmeFile(["/readme.md", "/README.md"]),
+    "README.md",
+  );
+  assert.equal(
+    pickReadmeFile(["/README.txt", "/README"]),
+    "README.txt",
+  );
+  assert.equal(
+    pickReadmeFile([
+      "/docs/README.md",
+      "/packages/a/README.md",
+      "/../README.md",
+      "docs\\README.md",
+      "/README.png",
+      "/README.svg",
+      "/README.html",
+      "/README.json",
+      "/README.zh-CN.md",
+      null,
+      42,
+    ]),
+    undefined,
+  );
 });
