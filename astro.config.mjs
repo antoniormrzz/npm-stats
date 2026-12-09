@@ -21,6 +21,9 @@ export default defineConfig({
         resources: [
           "'self'",
           "https://www.googletagmanager.com/gtag/js",
+          // Cloudflare injects its beacon at the edge, sometimes with a versioned path.
+          "https://static.cloudflareinsights.com/beacon.min.js",
+          "https://static.cloudflareinsights.com/beacon.min.js/",
           { resource: "'none'", kind: "attribute" },
         ],
       },

@@ -2,6 +2,21 @@ import { expect, test } from "@playwright/test";
 
 test.use({ javaScriptEnabled: false });
 
+test("HTML allows Cloudflare's injected performance beacon at its published paths", async ({
+  request,
+}) => {
+  const response = await request.get("/");
+  const policy = response.headers()["content-security-policy"] ?? "";
+  const scripts = policy.match(/\bscript-src ([^;,]+)/)?.[1].split(/\s+/) ?? [];
+  expect(scripts).toContain(
+    "https://static.cloudflareinsights.com/beacon.min.js",
+  );
+  expect(scripts).toContain(
+    "https://static.cloudflareinsights.com/beacon.min.js/",
+  );
+  expect(scripts).not.toContain("https://static.cloudflareinsights.com");
+});
+
 test("search, comparisons and API responses give crawlers the intended signals", async ({
   page,
   request,

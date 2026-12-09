@@ -74,8 +74,8 @@ export function publicCacheKey(request: Request) {
       return;
   }
   url.searchParams.sort();
-  // Prior releases cached HTML without Astro's script policy under the public URL.
-  url.searchParams.set("_responseVersion", "2");
+  // Cached HTML carries the script policy from the release that rendered it.
+  url.searchParams.set("_responseVersion", "3");
   return new Request(url);
 }
 
