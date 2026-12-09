@@ -16,13 +16,22 @@ export function bundledTypes(
     module: ts.ModuleKind.NodeNext,
     types: [],
   };
-  const manifestJson = JSON.stringify(manifest);
+  // Cold lookups can supply an entire registry manifest, including a README.
+  // Only the same resolution fields kept by a warm package lookup belong here.
+  const { types, typings, main, type, exports, typesVersions } = manifest;
+  const manifestJson = JSON.stringify({
+    types,
+    typings,
+    main,
+    type,
+    exports,
+    typesVersions,
+  });
   if (manifestJson.length > 64 * 1024) return "Unknown";
   const host: ts.ModuleResolutionHost = {
     fileExists: (path) => path === manifestPath || paths.has(path),
     readFile: (path) => (path === manifestPath ? manifestJson : undefined),
   };
-  const exports = manifest.exports;
   const keys =
     exports && typeof exports === "object"
       ? Object.keys(exports).filter(
