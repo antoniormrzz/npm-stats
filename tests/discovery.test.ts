@@ -66,13 +66,10 @@ test("type evidence resolves only published public imports and subpaths", () => 
     declaresTypes({ exports: { ".": { import: { types: "./mod.d.mts" } } } }),
     true,
   );
+  const registryManifest = { types: "index.d.ts", readme: "docs ".repeat(15000) };
   for (const [manifest, files, expected] of [
     [{}, ["/index.d.ts"], "Bundled types"],
-    [
-      { types: "index.d.ts", readme: "docs ".repeat(15000) },
-      ["/index.d.ts"],
-      "Bundled types",
-    ],
+    [registryManifest, ["/index.d.ts"], "Bundled types"],
     [
       { main: "lib/main.js" },
       ["/lib/main.js", "/lib/main.d.ts"],
