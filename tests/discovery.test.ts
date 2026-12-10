@@ -13,6 +13,8 @@ import { licenseBadge } from "../src/domain/license.ts";
 import {
   releaseCatalog,
   releaseGraph,
+  releaseIndex,
+  releasePair,
   declarations,
   changes,
 } from "../src/domain/releases.ts";
@@ -186,6 +188,87 @@ test("the timeline indexes every stable and prerelease version", () => {
     [...stable, ...beta],
   );
   assert.equal(catalog.snapshots?.length, 180);
+});
+test("releaseIndex sorts by SemVer so backports published after latest do not pass it", () => {
+  const releases = releaseIndex({
+    "dist-tags": { latest: "19.3.1" },
+    versions: {
+      "19.1.10": {},
+      "19.3.1": {},
+      "19.3.0": {},
+      "19.3.1-rc.10": {},
+      "19.3.1-rc.2": {},
+      "0.0.1": {},
+    },
+    time: {
+      "0.0.1": "2011-10-26T00:00:00.000Z",
+      "19.3.0": "2026-09-01T00:00:00.000Z",
+      "19.3.1-rc.2": "2026-10-01T00:00:00.000Z",
+      "19.3.1-rc.10": "2026-10-05T00:00:00.000Z",
+      "19.3.1": "2026-10-14T10:00:00.000Z",
+      // Backport patch published after 19.3.1 on the same day.
+      "19.1.10": "2026-10-14T10:15:00.000Z",
+    },
+  });
+  assert.deepEqual(
+    releases.map((r) => r.version),
+    ["0.0.1", "19.1.10", "19.3.0", "19.3.1-rc.2", "19.3.1-rc.10", "19.3.1"],
+  );
+  const { selected, previous } = releasePair(releases, "19.3.1", false);
+  assert.equal(selected?.version, "19.3.1");
+  assert.equal(previous?.version, "19.3.0");
+});
+test("releaseIndex handles non-SemVer names, prerelease codenames, build metadata, and large histories", () => {
+  const mixed = releaseIndex({
+    "dist-tags": { latest: "1.0.0" },
+    versions: {
+      "1.0.0+build.2": {},
+      "1.0.0": {},
+      "1.0.0-shitonplate": {},
+      "1.0.0-eclair": {},
+      "1.0.0-gingerbread": {},
+      "1.0.0-alpha.10": {},
+      "1.0.0-alpha.2": {},
+      shitonplate: {},
+      gingerbread: {},
+      eclair: {},
+      "0.1": {},
+    },
+    time: {
+      eclair: "2012-01-01T00:00:00.000Z",
+      gingerbread: "2012-02-01T00:00:00.000Z",
+      shitonplate: "2012-03-01T00:00:00.000Z",
+      "0.1": "2011-01-01T00:00:00.000Z",
+      "1.0.0": "2020-01-01T00:00:00.000Z",
+      "1.0.0+build.2": "2020-01-02T00:00:00.000Z",
+    },
+  });
+  assert.deepEqual(
+    mixed.map((r) => r.version),
+    [
+      "0.1",
+      "eclair",
+      "gingerbread",
+      "shitonplate",
+      "1.0.0-alpha.2",
+      "1.0.0-alpha.10",
+      "1.0.0-eclair",
+      "1.0.0-gingerbread",
+      "1.0.0-shitonplate",
+      "1.0.0",
+      "1.0.0+build.2",
+    ],
+  );
+  // 5,000 reversed versions sort accurately in SemVer order.
+  const manyVersions = Object.fromEntries(
+    Array.from({ length: 5000 }, (_, i) => [
+      `${Math.floor(i / 100)}.${Math.floor((i % 100) / 10)}.${i % 10}`,
+      {},
+    ]).reverse(),
+  );
+  const sorted = releaseIndex({ "dist-tags": { latest: "49.9.9" }, versions: manyVersions });
+  assert.equal(sorted[0].version, "0.0.0");
+  assert.equal(sorted.at(-1)?.version, "49.9.9");
 });
 test("Deno, Bun and CLI inference handle scopes, ambiguous binaries and aliases", () => {
   assert.equal(

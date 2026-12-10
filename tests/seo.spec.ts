@@ -55,9 +55,17 @@ test("homepage fits cleanly with privacy in the footer and app cards live on Abo
   page,
 }, info) => {
   await page.goto("/");
-  await expect(
-    page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }),
-  ).toHaveAttribute("href", "/privacy");
+  const footer = page.getByRole("contentinfo");
+  await expect(footer.getByRole("link", { name: "Privacy" })).toHaveAttribute(
+    "href",
+    "/privacy",
+  );
+  const ext = footer.getByRole("link", { name: /VS Code Extension/ });
+  await expect(ext).toHaveAttribute(
+    "href",
+    "https://marketplace.visualstudio.com/items?itemName=antoniormrzz.npmstats",
+  );
+  await expect(ext).toHaveAccessibleDescription("Opens in a new tab.");
   await expect(page.locator(".app-cards")).toHaveCount(0);
   for (const [width, height] of info.project.name === "desktop"
     ? [

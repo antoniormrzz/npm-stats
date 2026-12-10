@@ -2,7 +2,7 @@
 import "@fontsource-variable/inter";
 import latinFont from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import "../styles/global.css";
-import { newTabDescriptionId } from "../domain/links";
+import { linkAttributes, newTabDescriptionId } from "../domain/links";
 import NavLinks from "../components/NavLinks.astro";
 import ShareMeta, { type ShareDetails } from "../components/ShareMeta.astro";
 import RegistrySearch from "../components/RegistrySearch.astro";
@@ -102,6 +102,11 @@ const {
           <a href="/user/antoniormrzz">Antonio Ramirez</a>
         </span>
         <nav class="footer-apps" aria-label="Site information">
+          <a
+            {...linkAttributes("https://marketplace.visualstudio.com/items?itemName=antoniormrzz.npmstats")}
+          >
+            VS Code Extension&nbsp;<span aria-hidden="true">↗</span>
+          </a>
           <a href="/privacy">Privacy</a>
         </nav>
       </div>

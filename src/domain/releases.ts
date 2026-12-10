@@ -1,3 +1,4 @@
+import parseSemver from "semver/functions/parse.js";
 import type { Metadata } from "./packages.ts";
 import {
   dependencyBranches,
@@ -33,12 +34,31 @@ export function releaseIndex(pack: Metadata): Release[] {
     .map((version) => {
       const date = pack.time?.[version];
       return {
-        version,
-        date: date && Number.isFinite(Date.parse(date)) ? date : undefined,
-        snapshot: -1,
+        parsed: parseSemver(version, true),
+        release: {
+          version,
+          date: date && Number.isFinite(Date.parse(date)) ? date : undefined,
+          snapshot: -1,
+        },
       };
     })
-    .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
+    .sort((a, b) => {
+      if (a.parsed && b.parsed) {
+        const order = a.parsed.compare(b.parsed);
+        if (order !== 0) return order;
+      } else if (a.parsed || b.parsed) {
+        // Keep non-SemVer legacy versions ordered before valid SemVer for strict transitivity.
+        return a.parsed ? 1 : -1;
+      }
+      const byDate = (a.release.date ?? "").localeCompare(b.release.date ?? "");
+      if (byDate !== 0) return byDate;
+      return a.release.version < b.release.version
+        ? -1
+        : a.release.version > b.release.version
+          ? 1
+          : 0;
+    })
+    .map((entry) => entry.release);
 }
 export function releaseCatalog(
   pack: Metadata,

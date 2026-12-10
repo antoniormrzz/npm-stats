@@ -682,6 +682,8 @@ td {
   }
   footer .bar {
     flex-wrap: wrap;
+    padding-block: 0.5rem;
+    row-gap: 0.25rem;
   }
 }
 

@@ -555,3 +555,30 @@ test("an oversize full registry document falls back to bounded history and a pin
     "2.0.0",
   ]);
 });
+
+test("react release slider starts at latest on the right end even when an older branch backport was published later", async ({
+  page,
+}) => {
+  await page.goto("/package/react");
+  await page.locator("#dependencies").scrollIntoViewIfNeeded();
+  const slider = page.getByRole("slider", { name: "Release timeline" });
+  await expect(slider).toBeEnabled();
+  // Stable releases in SemVer order: 0.0.1, 18.3.1, 19.1.10, 19.3.0, 19.3.1 (indices 0..4).
+  await expect(slider).toHaveAttribute("max", "4");
+  await expect(slider).toHaveValue("4");
+  await expect(slider).toHaveAttribute("aria-valuetext", "19.3.1");
+  const ends = page.locator(".release-meta > span");
+  await expect(ends.first()).toHaveText("0.0.1");
+  await expect(ends.last()).toHaveText("19.3.1");
+
+  // Enabling prereleases keeps 19.3.1 at the right end (indices 0..6) with rc.2 before rc.10.
+  await page.getByLabel("Prereleases").check();
+  await expect(slider).toHaveAttribute("max", "6");
+  await expect(slider).toHaveValue("6");
+  await expect(ends.last()).toHaveText("19.3.1");
+  await slider.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(slider).toHaveAttribute("aria-valuetext", "19.3.1-rc.10");
+  await page.keyboard.press("ArrowLeft");
+  await expect(slider).toHaveAttribute("aria-valuetext", "19.3.1-rc.2");
+});

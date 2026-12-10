@@ -553,6 +553,33 @@ const server = createServer(async (req, res) => {
     );
   }
   const fixture = examples.manifests[path.slice(1)];
+  if (path === "/react")
+    return send({
+      "dist-tags": { latest: "19.3.1" },
+      versions: {
+        "0.0.1": { dependencies: { "legacy-dep": "^0.1.0" } },
+        "18.3.1": { dependencies: { "loose-envify": "^1.1.0" } },
+        "19.1.10": { dependencies: { "loose-envify": "^1.1.0" } },
+        "19.3.0": { dependencies: { "loose-envify": "^1.1.0" } },
+        "19.3.1-rc.2": { dependencies: { "loose-envify": "^1.1.0" } },
+        "19.3.1-rc.10": { dependencies: { "loose-envify": "^1.1.0" } },
+        "19.3.1": {
+          description: "React is a JavaScript library for building user interfaces.",
+          dependencies: { "loose-envify": "^1.1.0" },
+        },
+      },
+      time: {
+        created: "2011-10-26T17:46:21.942Z",
+        "0.0.1": "2011-10-26T17:46:21.942Z",
+        "18.3.1": "2024-04-26T17:00:00.000Z",
+        "19.3.0": "2026-09-01T10:00:00.000Z",
+        "19.3.1-rc.2": "2026-10-01T10:00:00.000Z",
+        "19.3.1-rc.10": "2026-10-05T10:00:00.000Z",
+        "19.3.1": "2026-10-14T10:00:00.000Z",
+        "19.1.10": "2026-10-14T10:15:00.000Z",
+      },
+      readme: "# React\n\nReact is a JavaScript library for building user interfaces.",
+    });
   if (path === "/canary-only")
     return send({
       "dist-tags": { canary: "2.0.0-canary.1" },

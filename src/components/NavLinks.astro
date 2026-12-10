@@ -11,10 +11,10 @@ interface Props {
 const { mobile = false } = Astro.props;
 const path = Astro.url.pathname.replace(/\/+$/, "") || "/";
 const links = [
-  { label: "About", href: "/about", Icon: InformationCircleIcon },
   ...(path === "/" || path === "/about"
     ? [{ label: "Sponsor", href: "/sponsor", Icon: HeartIcon }]
     : []),
+  { label: "About", href: "/about", Icon: InformationCircleIcon },
 ];
 ---
 
