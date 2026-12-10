@@ -1,4 +1,4 @@
-import { validName } from "../domain/packages";
+import { cleanDescription, validName } from "../domain/packages";
 import type { Listing } from "../domain/listings";
 import { orderedPackages, userCandidate } from "../domain/search";
 import { Missing, registry, registryResponse } from "./npm";
@@ -41,7 +41,10 @@ function searchPackages(q: string, page: number, signal: AbortSignal) {
     const packages = result.objects
       .map(({ package: p }) => p)
       .filter((p) => validName(p.name, "package"))
-      .map(({ name, description }) => ({ name, description }));
+      .map(({ name, description }) => ({
+        name,
+        description: cleanDescription(description),
+      }));
     return { total: result.total, packages: orderedPackages(q, packages) };
   });
 }

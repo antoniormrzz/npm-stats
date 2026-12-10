@@ -136,6 +136,168 @@ export function repoUrl(repo: string, directory = "") {
   if (!segments.length || segments.includes("..")) return repo;
   return repo + "/tree/HEAD/" + segments.map(encodeURIComponent).join("/");
 }
+const htmlEntities: Record<string, string> = {
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#39;": "'",
+  "&apos;": "'",
+  "&nbsp;": " ",
+  "&amp;": "&",
+  "&mdash;": "—",
+  "&ndash;": "–",
+  "&hellip;": "…",
+  "&copy;": "©",
+  "&reg;": "®",
+  "&trade;": "™",
+  "&rarr;": "→",
+  "&larr;": "←",
+  "&bull;": "•",
+  "&middot;": "·",
+  "&lsquo;": "‘",
+  "&rsquo;": "’",
+  "&ldquo;": "“",
+  "&rdquo;": "”",
+};
+const maxDescriptionLength = 300;
+const imageUrlPattern =
+  /^(?:https?:\/\/|\/\/|\.{0,2}\/)|\.[a-z0-9]{2,5}(?:[?#]|$)/i;
+const looksLikeHtml = (text: string) => {
+  const unquoted = text.replace(/`[^`]+`/g, "");
+  return (
+    /<!--/.test(unquoted) ||
+    /<\/[a-z][a-z0-9-]*\s*>/i.test(unquoted) ||
+    /<[a-z][a-z0-9-]*\s+[a-z][a-z0-9:-]*\s*=/i.test(unquoted) ||
+    /^<(?:p|div|center|picture|source|table|section|header|figure|blockquote|h[1-6]|hr|br|img)(?:[\s/>]|$)/i.test(
+      unquoted,
+    )
+  );
+};
+function decodeHtmlEntities(text: string) {
+  return text.replace(
+    /&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi,
+    (entity, hex?: string, dec?: string) => {
+      if (hex || dec) {
+        const code = hex ? parseInt(hex, 16) : parseInt(dec!, 10);
+        if (
+          Number.isFinite(code) &&
+          code >= 32 &&
+          code <= 0x10ffff &&
+          !(code >= 0xd800 && code <= 0xdfff)
+        )
+          return String.fromCodePoint(code);
+        return entity;
+      }
+      return htmlEntities[entity.toLowerCase()] ?? entity;
+    },
+  );
+}
+export function cleanDescription(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  let text = raw.replace(/\s+/g, " ").trim();
+  if (!text) return undefined;
+  let stripped = false;
+  if (looksLikeHtml(text)) {
+    stripped = true;
+    text = decodeHtmlEntities(
+      text
+        .replace(
+          /<(style|script)\b(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?(?:<\/\1\s*>|$)/gi,
+          " ",
+        )
+        .replace(/<!--[\s\S]*?(?:-->|$)/g, " ")
+        .replace(
+          /<\/?[a-z][a-z0-9-]*(?:\s+(?:[^>"']|"[^"]*"|'[^']*')*|\s*\/)?>/gi,
+          " ",
+        )
+        .replace(/<\/?[a-z][a-z0-9-]*(?:[\s/][\s\S]*)?$/i, "")
+        .replace(/<\/?$/, ""),
+    );
+  }
+  let strippedMarkdown = false;
+  text = text
+    .replace(/^#{1,6}\s+/, () => {
+      stripped = true;
+      return "";
+    })
+    .replace(/(?:^|\s)\[[^\]]+\]:\s*https?:\/\/\S+/gi, () => {
+      stripped = true;
+      strippedMarkdown = true;
+      return " ";
+    })
+    .replace(/\[!\[[^\]]*\]\(([^)]*)\)\]\([^)]*\)/g, (match, url: string) => {
+      if (!imageUrlPattern.test(url.trim())) return match;
+      stripped = true;
+      strippedMarkdown = true;
+      return " ";
+    })
+    .replace(/!\[[^\]]*\]\(([^)]*)\)/g, (match, url: string) => {
+      if (!imageUrlPattern.test(url.trim())) return match;
+      stripped = true;
+      strippedMarkdown = true;
+      return " ";
+    })
+    .replace(
+      /\[!\[[^\]]*\]\[[^\]]*\]\]\[[^\]]*\]|!\[[^\]]*\]\[[^\]]*\]/g,
+      () => {
+        stripped = true;
+        strippedMarkdown = true;
+        return " ";
+      },
+    )
+    .replace(/\[!\[[^\]]*\]\(([^)]*)\)\]\([^)]*$/, (match, url: string) => {
+      if (!imageUrlPattern.test(url.trim())) return match;
+      stripped = true;
+      strippedMarkdown = true;
+      return "";
+    })
+    .replace(/\[?!\[[^\]]*\]\(([^)]*)$/, (match, url: string) => {
+      const trimmed = url.trim();
+      if (
+        !strippedMarkdown &&
+        !/^(?:https?:\/\/|\/\/|\.{0,2}\/)/i.test(trimmed)
+      )
+        return match;
+      stripped = true;
+      strippedMarkdown = true;
+      return "";
+    });
+  if (strippedMarkdown) {
+    text = text.replace(
+      /\[?!\[[^\]]*(?:\](?:\[[^\]]*(?:\]\[[^\]]*)?|\([^)]*)?)?$/,
+      "",
+    );
+  }
+  let strippedLinks = false;
+  text = text
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/gi, (_, label: string) => {
+      stripped = true;
+      strippedLinks = true;
+      return label;
+    })
+    .replace(/\[([^\]]+)\]\(([^)]*)$/, (match, label: string, url: string) => {
+      const trimmed = url.trim();
+      if (
+        /^https?:\/\//i.test(trimmed) ||
+        (strippedLinks &&
+          (trimmed === "" ||
+            /^h(?:t(?:t(?:p(?:s?(?::(?:\/(?:\/)?)?)?)?)?)?)?$/i.test(trimmed)))
+      ) {
+        stripped = true;
+        return label;
+      }
+      return match;
+    });
+  text = text.replace(/\s+/g, " ").trim();
+  if (!text) return undefined;
+  if (stripped && !/[\p{L}\p{N}]/u.test(text)) return undefined;
+  if (text.length > maxDescriptionLength) {
+    const slice = text.slice(0, maxDescriptionLength);
+    const cut = slice.lastIndexOf(" ");
+    text = (cut > 200 ? slice.slice(0, cut) : slice).trimEnd() + "…";
+  }
+  return text;
+}
 export function packageInfo(metadata: Metadata) {
   const tags = metadata["dist-tags"];
   const version = primaryVersion(tags, metadata.versions);
@@ -209,8 +371,8 @@ export function packageInfo(metadata: Metadata) {
   return {
     typeManifest: { types, typings, main, type, exports, typesVersions },
     description: [manifest.description, metadata.description]
-      .find((v) => typeof v === "string" && v.trim())
-      ?.trim(),
+      .map(cleanDescription)
+      .find(Boolean),
     funding: fundingLinks(manifest.funding),
     hooks: installHooks(manifest.scripts, manifest.gypfile),
     license: manifest.license,

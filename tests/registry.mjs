@@ -263,6 +263,26 @@ const server = createServer(async (req, res) => {
     }
     if (!term.startsWith("maintainer:")) {
       if (term === "@owner") return send({ total: 0, objects: [] });
+      if (term === "heroicons-html")
+        return send({
+          total: 2,
+          objects: [
+            {
+              package: {
+                name: "@heroicons/react",
+                description:
+                  '<p align="center">   <a href="https://heroicons.com" target="_blank">     <picture>       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/tailwindlabs/heroicons/HEAD/.github/logo-dark.svg">       <source media="(pref',
+              },
+            },
+            {
+              package: {
+                name: "heroicons-wrapped",
+                description:
+                  '<p align="center">Hand-crafted SVG &amp; icon helpers</p>',
+              },
+            },
+          ],
+        });
       if (term.startsWith("collision-")) {
         const names = [
           "related",
@@ -579,6 +599,19 @@ const server = createServer(async (req, res) => {
         "19.1.10": "2026-10-14T10:15:00.000Z",
       },
       readme: "# React\n\nReact is a JavaScript library for building user interfaces.",
+    });
+  if (path === "/@heroicons/react")
+    return send({
+      "dist-tags": { latest: "2.2.0" },
+      description:
+        '<p align="center">   <a href="https://heroicons.com" target="_blank">     <picture>       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/tailwindlabs/heroicons/HEAD/.github/logo-dark.svg">       <source media="(pref',
+      versions: {
+        "2.2.0": {
+          description:
+            '<p align="center">   <a href="https://heroicons.com" target="_blank">     <picture>       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/tailwindlabs/heroicons/HEAD/.github/logo-dark.svg">       <source media="(pref',
+        },
+      },
+      readme: "# Heroicons\n\nBeautiful hand-crafted SVG icons.",
     });
   if (path === "/canary-only")
     return send({

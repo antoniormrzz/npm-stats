@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  cleanDescription,
   detailUrl,
   nameFromPath,
   periodOf,
@@ -330,5 +331,113 @@ test("primaryVersion falls back cleanly beyond latest and beta dist-tags", () =>
         versions: {},
       }),
     /Missing published version/,
+  );
+});
+
+test("cleanDescription strips raw/truncated HTML and badge scrapes while preserving plain text", () => {
+  const heroiconsRaw =
+    '<p align="center">   <a href="https://heroicons.com" target="_blank">     <picture>       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/tailwindlabs/heroicons/HEAD/.github/logo-dark.svg">       <source media="(pref';
+  // Real live npm auto-generated descriptions that reduce to nothing:
+  const emptyScrapes = [
+    heroiconsRaw,
+    // @sentry/conventions
+    '<p align="center">   <a href="https://sentry.io/?utm_source=github&utm_medium=logo" target="_blank">     <picture>       <source srcset="https://sentry-brand.storage.googleapis.com/sentry-logo-white.png" media="(prefers-color-scheme: dark)" />       <sour',
+    // superjson
+    '<p align="center">   <img alt="superjson" src="./docs/superjson-banner.png" width="800" /> </p>',
+    // incur
+    '<picture>   <source media="(prefers-color-scheme: dark)" srcset=".github/logo-dark.svg">   <source media="(prefers-color-scheme: light)" srcset=".github/logo-light.svg">   <img alt="incur" src=".github/logo-light.svg" width="100%" height="140px"> </pictur',
+    // @moralisweb3/analytics (unquoted attribute + trailing truncated heading)
+    '<div align="center">     <a align="center" href="https://moralis.io" target="_blank">       <img src="https://raw.githubusercontent.com/MoralisWeb3/moralis-analytics-js/main/assets/moralis-logo.svg" alt="Moralis Analytics" height=200/>     </a>     <h1 al',
+    // Quoted ">" inside HTML attribute
+    '<p align="center"><img alt="React > 18" src="https://example.com/logo.svg" /></p>',
+    // Punctuation-only remainder between linked images
+    '<p align="center"><a href="https://example.com"><img src="https://example.com/a.svg" /></a> · <a href="https://example.com"><img src="https://example.com/b.svg" /></a></p>',
+    // Truncated HTML comment
+    "<!-- banner comment truncated at 255 chars",
+    // stream-combiner
+    "[![npm version](https://img.shields.io/npm/v/stream-combiner.svg)](https://npmjs.org/package/stream-combiner)  [![Travis CI](https://travis-ci.org/dominictarr/stream-combiner.svg)](https://travis-ci.org/dominictarr/stream-combiner)",
+    // @tegrus/cli (truncated right after "(" with empty URL)
+    "[![npm version](https://img.shields.io/npm/v/@tegrus/cli.svg?style=flat-square)](https://www.npmjs.com/package/@tegrus/cli) [![XO code style](https://shields.io/badge/code_style-5ed9c7?logo=xo&labelColor=gray)](https://github.com/xojs/xo) [![Types in JS](",
+    // omnibus-rxjs (truncated mid-alt-text)
+    "[![Travis CI](https://api.travis-ci.com/deanrad/omnibus-rxjs.svg)](https://travis-ci.com/deanrad/omnibus-rxjs) ![Code Coverage](https://shields.io/badge/coverage-100%25-brightgreen) [![Maintainability",
+    // Reference badges and truncated reference badges
+    "[![CI][ci-badge]][ci-url] [![Cov][cov-ba",
+    "[npm-badge]: https://img.shields.io/npm/v/demo.svg [ci-badge]: https://img.shields.io/github/ci.svg",
+  ];
+  for (const sample of emptyScrapes) {
+    assert.equal(cleanDescription(sample), undefined, sample);
+  }
+  assert.equal(
+    cleanDescription(
+      '<p align="center">Fast &amp; simple&#x27;s icons &mdash; &#169; 2026</p>',
+    ),
+    "Fast & simple's icons — © 2026",
+  );
+  assert.equal(
+    cleanDescription(
+      '<p align="center"><img src="logo.svg" alt="Logo"></p> <p>Beautiful SVG icons</p> <source media="(pref',
+    ),
+    "Beautiful SVG icons",
+  );
+  assert.equal(
+    cleanDescription(
+      "[![CI](https://img.shields.io/a.svg)](https://github.com/a/b) Fast JSON parser",
+    ),
+    "Fast JSON parser",
+  );
+  // Real Markdown heading + links (scoops-headless, @sidekickicons/svelte, @arpite/arpite)
+  assert.equal(
+    cleanDescription(
+      "#### Scoops-headless is a headless ui component like [HeadlessUI](https://headlessui.com/)",
+    ),
+    "Scoops-headless is a headless ui component like HeadlessUI",
+  );
+  assert.equal(
+    cleanDescription(
+      "Svelte package that combines [Heroicons](https://github.com/tailwindlabs/heroicons) and [Sidekickicons](https://github.com/ndri/sidekickicons).",
+    ),
+    "Svelte package that combines Heroicons and Sidekickicons.",
+  );
+  assert.equal(
+    cleanDescription(
+      "An open-source Laravel library for building high-quality, accessible applications and administration dashboards. Built using [Inertia.js](https://inertiajs.com/), [React](https://reactjs.org/), [TailwindCSS](https://tailwindcss.com/), and [HeadlessUI](htt",
+    ),
+    "An open-source Laravel library for building high-quality, accessible applications and administration dashboards. Built using Inertia.js, React, TailwindCSS, and HeadlessUI",
+  );
+  // Runaway length cap at word boundary
+  const longText = "word ".repeat(100).trim();
+  const capped = cleanDescription(longText);
+  assert.ok(capped && capped.length <= 301 && capped.endsWith("…"));
+  // Plain-text descriptions containing angle brackets, generics, tag names, or backticked HTML stay intact.
+  const untouched = [
+    "Fast, unopinionated, minimalist web framework",
+    "#1 React state library",
+    "Polyfill for React <18",
+    "Compare a < b and b > c",
+    "Type-safe Promise<T> and Map<K, V> utilities",
+    "Render <svg> and <canvas> elements in React",
+    "A lightweight <Component /> wrapper for Vue",
+    "Parse <html> and <xml> documents",
+    'Parse `<a href="https://example.com">` tags in HTML',
+    "Converts Markdown ![alt](url) to HTML",
+  ];
+  for (const text of untouched) {
+    assert.equal(cleanDescription(text), text);
+  }
+  assert.equal(
+    packageInfo({
+      "dist-tags": { latest: "2.2.0" },
+      description: heroiconsRaw,
+      versions: { "2.2.0": { description: heroiconsRaw } },
+    }).description,
+    undefined,
+  );
+  assert.equal(
+    packageInfo({
+      "dist-tags": { latest: "2.2.0" },
+      description: "Clean fallback description",
+      versions: { "2.2.0": { description: heroiconsRaw } },
+    }).description,
+    "Clean fallback description",
   );
 });

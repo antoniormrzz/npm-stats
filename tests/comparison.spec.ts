@@ -148,6 +148,34 @@ test("compare nonadjacent and reversed releases with a shareable URL", async ({
   expect(remote).toEqual([]);
 });
 
+test("raw HTML auto-descriptions are stripped on package and search pages", async ({
+  page,
+}) => {
+  await page.goto("/package/@heroicons/react");
+  await expect(page.locator("header.identity h1")).toHaveText(
+    "@heroicons/react",
+  );
+  await expect(page.locator(".package-description")).toHaveCount(0);
+  await expect(page.locator("meta[name=description]")).toHaveAttribute(
+    "content",
+    "View monthly npm downloads, release history, dependencies, and install commands for @heroicons/react.",
+  );
+  const jsonLd = await page
+    .locator('script[type="application/ld+json"]')
+    .textContent();
+  expect(jsonLd).not.toContain("<p align");
+
+  await page.goto("/search?q=heroicons-html");
+  const items = page.locator(".search-results li");
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0).locator("a")).toHaveText("@heroicons/react");
+  await expect(items.nth(0).locator("p")).toHaveCount(0);
+  await expect(items.nth(1).locator("a")).toHaveText("heroicons-wrapped");
+  await expect(items.nth(1).locator("p")).toHaveText(
+    "Hand-crafted SVG & icon helpers",
+  );
+});
+
 test("package description, funding, lifecycle and pinned browser imports", async ({
   page,
   context,
