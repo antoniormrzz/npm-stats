@@ -7,16 +7,18 @@ interface Props {
   manifest: TypeManifest;
 }
 const { name, version, manifest } = Astro.props;
+const declared = declaresTypes(manifest);
 ---
 
 <package-types
   data-url={"/api/types?" + new URLSearchParams({ name, version })}
+  data-declared={declared ? "1" : undefined}
 >
   <BadgeTip id="types-evidence" label="TS · TypeScript support" tone="ts-badge">
     <span slot="mark">TS</span>
     <strong>TypeScript support</strong>
     <span data-evidence>
-      {declaresTypes(manifest) ? "Types declared" : "Types unverified"}
+      {declared ? "Types declared (unconfirmed)" : "Types unconfirmed"}
     </span>
     <a slot="action" data-community hidden></a>
   </BadgeTip>
@@ -32,7 +34,11 @@ const { name, version, manifest } = Astro.props;
         if (!this.isConnected) return;
         this.dataset.support = label;
         this.querySelector("[data-evidence]")!.textContent =
-          label === "Unknown" ? "Types unknown" : label;
+          label === "Unknown"
+            ? this.dataset.declared
+              ? "Types declared (unconfirmed)"
+              : "Types unconfirmed"
+            : label;
         if (community) {
           const link =
             this.querySelector<HTMLAnchorElement>("[data-community]")!;

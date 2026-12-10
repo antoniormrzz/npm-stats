@@ -33,7 +33,6 @@
     "remark-gfm": "^4.0.0",
     "semver": "^7.8.6",
     "spdx-expression-parse": "^4.0.0",
-    "typescript": "^5.4.3",
     "unist-util-visit": "^5.0.0"
   },
   "devDependencies": {
@@ -52,6 +51,7 @@
     "prettier-plugin-astro": "^1.1.2",
     "sharp": "^0.35.6",
     "tailwindcss": "^3.3.0",
+    "typescript": "^5.4.3",
     "wrangler": "^4.171.0"
   },
   "type": "module",

@@ -319,13 +319,21 @@ try {
         namespace_id: "1002",
         simple: { limit: 2, period: 60 },
       },
+      COMPARE_REQUESTS: {
+        namespace_id: "1004",
+        simple: { limit: 1, period: 10 },
+      },
     },
   });
   worker = new Miniflare(limitedOptions);
   const uncachedRead = { headers: { Authorization: "Bearer test" } };
   await (await get("/about")).text();
   await hit("/about");
-  await (await get("/about", uncachedRead)).text();
+  await (await get("/compare?a=react", uncachedRead)).text();
+  const compareLimited = await fetchPage("/compare?a=vue", uncachedRead);
+  assert.equal(compareLimited.status, 429);
+  assert.equal(compareLimited.headers.get("retry-after"), "10");
+  assert.equal(compareLimited.headers.get("cache-control"), "no-store");
   const beforeLimit = reads.length;
   const overLimit = await fetchPage("/api/search?q=history", uncachedRead);
   assert.equal(overLimit.status, 429);

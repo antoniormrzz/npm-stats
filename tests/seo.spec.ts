@@ -40,6 +40,17 @@ test("search, comparisons and API responses give crawlers the intended signals",
     "href",
     "https://www.npmstats.info/compare?a=react&b=vue&mode=growth",
   );
+  await page.goto("/package/react");
+  await expect(page.locator(".resource-compare")).toHaveAttribute(
+    "rel",
+    "nofollow",
+  );
+  await expect(
+    page.getByRole("link", { name: "Compare packages" }),
+  ).toHaveAttribute("rel", "nofollow");
+  for (const link of await page.locator('header a[href="/compare"]').all()) {
+    await expect(link).not.toHaveAttribute("rel", /nofollow/);
+  }
   expect(
     (await request.get("/api/search?q=react")).headers()["x-robots-tag"],
   ).toBe("noindex");

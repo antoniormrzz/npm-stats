@@ -935,6 +935,9 @@ package-types[data-support="No declarations found"] .ts-badge {
 .meta-row .ts-badge {
   color: var(--muted);
 }
+package-types[data-support="Unknown"] .ts-badge {
+  border-style: dashed;
+}
 html {
   scrollbar-gutter: stable;
 }

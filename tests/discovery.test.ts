@@ -18,6 +18,7 @@ import {
   declarations,
   changes,
 } from "../src/domain/releases.ts";
+import ts from "typescript";
 import { declaresTypes, communityName } from "../src/domain/type-evidence.ts";
 import { bundledTypes } from "../src/domain/type-files.ts";
 
@@ -78,10 +79,96 @@ test("type evidence resolves only published public imports and subpaths", () => 
       ["/lib/main.js", "/lib/main.d.ts"],
       "Bundled types",
     ],
+    [{ main: "lib/main.mjs" }, ["/lib/main.mjs", "/lib/main.d.mts"], "Bundled types"],
+    [{ main: "lib/main.cjs" }, ["/lib/main.cjs", "/lib/main.d.cts"], "Bundled types"],
+    [{ main: "lib/main.js" }, ["/lib/main.js", "/index.d.ts"], "Bundled types"],
+    [{ main: "dist" }, ["/dist/index.js", "/dist/index.d.ts"], "Bundled types"],
+    [{ main: "dist/index.d.ts" }, ["/dist/index.d.ts"], "Bundled types"],
     [{ typings: "lib/public.d.ts" }, ["/lib/public.d.ts"], "Bundled types"],
+    [{ types: "dist/index" }, ["/dist/index.d.ts"], "Bundled types"],
+    [{ types: "dist" }, ["/dist/index.d.ts"], "Bundled types"],
+    [{ types: "missing.d.ts", typings: "real.d.ts" }, ["/real.d.ts"], "Bundled types"],
     [
       { typesVersions: { "*": { "*": ["compat/*"] } } },
       ["/compat/index.d.ts"],
+      "Bundled types",
+    ],
+    [
+      {
+        types: "lib/index-legacy.d.ts",
+        typesVersions: { ">=4.1": { "lib/index-legacy.d.ts": ["lib/index.d.ts"] } },
+      },
+      ["/lib/index.d.ts"],
+      "Bundled types",
+    ],
+    [
+      {
+        types: "./dist/index.d.ts",
+        typesVersions: { "*": { types: ["./dist/types.d.mts"] } },
+      },
+      ["/dist/index.d.ts", "/dist/types.d.mts"],
+      "Bundled types",
+    ],
+    [
+      {
+        exports: {
+          ".": {
+            import: { types: "./esm.d.mts", default: "./esm.mjs" },
+            require: { types: "./cjs.d.cts", default: "./cjs.cjs" },
+          },
+        },
+      },
+      ["/esm.d.mts", "/esm.mjs", "/cjs.d.cts", "/cjs.cjs"],
+      "Bundled types",
+    ],
+    [
+      {
+        exports: {
+          ".": { default: "./dist/index.js", types: "./dist/custom.d.ts" },
+        },
+      },
+      ["/dist/index.js", "/dist/custom.d.ts"],
+      "Bundled types",
+    ],
+    [
+      {
+        exports: {
+          ".": { types: "./missing.d.ts", import: "./index.mjs" },
+        },
+      },
+      ["/index.mjs", "/index.d.mts"],
+      "Bundled types",
+    ],
+    [
+      {
+        exports: {
+          ".": [{ types: "./missing.d.ts" }, { types: "./real.d.ts" }],
+        },
+      },
+      ["/real.d.ts"],
+      "Bundled types",
+    ],
+    [
+      {
+        exports: {
+          ".": { "types@>=4.5": "./ts45.d.ts", default: "./index.js" },
+        },
+      },
+      ["/ts45.d.ts", "/index.js"],
+      "Bundled types",
+    ],
+    [
+      {
+        exports: {
+          ".": { node: "./node.js", default: "./web.js" },
+        },
+      },
+      ["/node.js", "/node.d.ts", "/web.js"],
+      "Bundled types",
+    ],
+    [
+      { exports: { import: "./index.mjs", require: "./index.cjs" } },
+      ["/index.d.mts", "/index.d.cts"],
       "Bundled types",
     ],
     [
@@ -95,14 +182,70 @@ test("type evidence resolves only published public imports and subpaths", () => 
       "Bundled types",
     ],
     [
+      { exports: { "./sub/": "./dist/" } },
+      ["/dist/a.js", "/dist/a.d.ts"],
+      "Bundled types",
+    ],
+    [
       { exports: { ".": "./index.js", "./feature": "./feature.js" } },
       ["/index.d.ts", "/feature.js"],
       "Types for some entry points",
     ],
+    // Strictly untyped packages -> confirmed "No declarations found"
+    [{ main: "index.js" }, ["/index.js"], "No declarations found"],
+    [{}, ["/index.js"], "No declarations found"],
     [
       { exports: "./index.js" },
       ["/index.js", "/private/internal.d.ts"],
       "No declarations found",
+    ],
+    [
+      { exports: { ".": { import: "./index.mjs" } } },
+      ["/index.mjs", "/index.d.ts"],
+      "No declarations found",
+    ],
+    [
+      { types: "./missing.d.ts", main: "./index.js" },
+      ["/index.js"],
+      "No declarations found",
+    ],
+    [{ exports: {} }, ["/index.js"], "No declarations found"],
+    // Ambiguous / unconfirmed cases -> fail safe to "Unknown" (never false "No declarations found")
+    [
+      {
+        types: "./dist/index.d.ts",
+        exports: { import: "./dist/esm.js", require: "./dist/cjs.cjs" },
+      },
+      ["/dist/esm.js", "/dist/cjs.cjs", "/dist/index.d.ts"],
+      "Unknown",
+    ],
+    [
+      {
+        exports: { ".": { "types@not-semver": "./index.d.ts", default: "./index.js" } },
+      },
+      ["/index.js"],
+      "Unknown",
+    ],
+    [
+      {
+        typesVersions: { "not-a-range": { "*": ["compat/*"] } },
+      },
+      ["/index.js"],
+      "Unknown",
+    ],
+    [
+      { exports: { "./*": "./dist/*.js" } },
+      ["/other/a.js"],
+      "Unknown",
+    ],
+    [
+      {
+        exports: Object.fromEntries(
+          Array.from({ length: 130 }, (_, i) => ["./e" + i, "./e" + i + ".js"]),
+        ),
+      },
+      ["/e0.js"],
+      "Unknown",
     ],
   ] as const)
     assert.equal(
@@ -110,6 +253,84 @@ test("type evidence resolves only published public imports and subpaths", () => 
       expected,
       JSON.stringify(manifest),
     );
+});
+
+test("lightweight bundledTypes matches TypeScript NodeNext resolution across tricky manifests", () => {
+  function tscBundledTypes(name: string, manifest: Record<string, unknown>, files: string[]) {
+    const root = "/node_modules/" + name;
+    const paths = new Set(files.map((f) => root + f));
+    const manifestPath = root + "/package.json";
+    const manifestJson = JSON.stringify(manifest);
+    const options = {
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      module: ts.ModuleKind.NodeNext,
+      types: [],
+    };
+    const host: ts.ModuleResolutionHost = {
+      fileExists: (p) => p === manifestPath || paths.has(p),
+      readFile: (p) => (p === manifestPath ? manifestJson : undefined),
+    };
+    const exp = manifest.exports;
+    const keys =
+      exp && typeof exp === "object" && !Array.isArray(exp)
+        ? Object.keys(exp).filter((k) => k === "." || k.startsWith("./"))
+        : [];
+    const entries = new Set<string>(keys.length ? keys.filter((k) => !k.includes("*")) : ["."]);
+    let typed = 0,
+      examined = 0,
+      uncertain = false;
+    for (const key of entries) {
+      const spec = key === "." ? name : name + key.slice(1);
+      let available = false,
+        missingMode = false;
+      for (const mode of [ts.ModuleKind.ESNext, ts.ModuleKind.CommonJS] as const) {
+        const mod = ts.resolveModuleName(spec, "/consumer.ts", options, host, undefined, undefined, mode).resolvedModule;
+        if (!mod) continue;
+        if (/\.(?:[cm]?ts|tsx)$/.test(mod.resolvedFileName)) available = true;
+        else missingMode = true;
+      }
+      if (available) typed++;
+      if (available && missingMode) uncertain = true;
+      examined++;
+    }
+    if (typed) return typed === examined && !uncertain ? "Bundled types" : "Types for some entry points";
+    return uncertain ? "Unknown" : "No declarations found";
+  }
+
+  const parityCases: [Record<string, unknown>, string[]][] = [
+    [{}, ["/index.d.ts"]],
+    [{}, ["/index.js"]],
+    [{ main: "lib/a.js" }, ["/lib/a.js", "/lib/a.d.ts"]],
+    [{ main: "lib/a.mjs" }, ["/lib/a.mjs", "/lib/a.d.mts"]],
+    [{ main: "lib/a.cjs" }, ["/lib/a.cjs", "/lib/a.d.cts"]],
+    [{ main: "lib/a.js" }, ["/lib/a.js", "/index.d.ts"]],
+    [{ main: "lib/a.js" }, ["/lib/a.js"]],
+    [{ types: "dist/index.d.ts" }, ["/dist/index.d.ts"]],
+    [{ typings: "dist/index" }, ["/dist/index.d.ts"]],
+    [{ types: "dist" }, ["/dist/index.d.ts"]],
+    [{ typesVersions: { "*": { "*": ["v/*"] } } }, ["/v/index.d.ts"]],
+    [{ typesVersions: { ">=4.0": { "index": ["ts4/index.d.ts"] } } }, ["/ts4/index.d.ts"]],
+    [{ exports: "./index.js" }, ["/index.js", "/index.d.ts"]],
+    [{ exports: "./index.js" }, ["/index.js", "/private/a.d.ts"]],
+    [{ exports: { ".": { import: "./a.mjs", require: "./a.cjs" } } }, ["/a.d.mts", "/a.d.cts"]],
+    [{ exports: { ".": { import: "./a.mjs", require: "./a.cjs" } } }, ["/a.d.mts", "/a.cjs"]],
+    [{ exports: { ".": { import: "./a.mjs" } } }, ["/a.mjs", "/a.d.ts"]],
+    [{ exports: { ".": { default: "./a.js", types: "./custom.d.ts" } } }, ["/a.js", "/custom.d.ts"]],
+    [{ exports: { ".": { types: "./missing.d.ts", import: "./a.mjs" } } }, ["/a.mjs", "/a.d.mts"]],
+    [{ exports: { ".": { "types@>=4.5": "./t.d.ts", default: "./a.js" } } }, ["/t.d.ts", "/a.js"]],
+    [{ exports: { ".": { "types@<3.0": "./t.d.ts", default: "./a.js" } } }, ["/a.js"]],
+    [{ exports: { ".": { browser: "./web.js", default: "./node.js" } } }, ["/web.js", "/web.d.ts", "/node.js"]],
+    [{ exports: { ".": { node: "./node.js", default: "./web.js" } } }, ["/node.js", "/node.d.ts", "/web.js"]],
+    [{ exports: { ".": "./a.js", "./b": "./b.js" } }, ["/a.d.ts", "/b.js"]],
+    [{ exports: { ".": [{ types: "./nope.d.ts" }, { types: "./ok.d.ts" }] } }, ["/ok.d.ts"]],
+  ];
+  for (const [manifest, files] of parityCases) {
+    assert.equal(
+      bundledTypes("tool", manifest, files),
+      tscBundledTypes("tool", manifest, files),
+      JSON.stringify(manifest),
+    );
+  }
 });
 test("license terms preserve identifiers, explicit restrictions and compound expressions", () => {
   for (const [value, tone] of [

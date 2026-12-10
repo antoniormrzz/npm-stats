@@ -108,6 +108,13 @@ const server = createServer(async (req, res) => {
   if (path.startsWith("/file-index/limit-demo"))
     return send({ files: [{ path: "/" + "z".repeat(524288) }] });
   if (path.startsWith("/file-index/type-outage")) return send({}, 503);
+  if (path === "/file-index/declared-unconfirmed@1.0.0/" && url.search === "?meta")
+    return send({
+      files: [
+        { path: "/dist/esm.js" },
+        { path: "/dist/index.d.ts" },
+      ],
+    });
   if (path.startsWith("/file-index/") && url.search === "?meta")
     return send({
       files: [
@@ -612,6 +619,17 @@ const server = createServer(async (req, res) => {
         },
       },
       readme: "# Heroicons\n\nBeautiful hand-crafted SVG icons.",
+    });
+  if (path === "/declared-unconfirmed")
+    return send({
+      "dist-tags": { latest: "1.0.0" },
+      versions: {
+        "1.0.0": {
+          types: "./dist/index.d.ts",
+          exports: { import: "./dist/esm.js" },
+        },
+      },
+      readme: "# Declared Unconfirmed",
     });
   if (path === "/canary-only")
     return send({

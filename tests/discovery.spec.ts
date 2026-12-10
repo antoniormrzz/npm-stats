@@ -141,6 +141,7 @@ test("shared type checks, accessible license and pinned release changes", async 
   );
 });
 test("oversized and unavailable type indexes remain unknown and back off across readers", async ({
+  page,
   request,
 }, info) => {
   for (const name of ["limit-demo-", "type-outage-"].map(
@@ -157,6 +158,22 @@ test("oversized and unavailable type indexes remain unknown and back off across 
     expect(log["/file-index/" + name + "@1.0.0/?meta"]).toBe(1);
     expect(log["/%40types%2F" + name + "/latest"]).toBe(1);
   }
+  await page.goto("/package/type-outage-" + info.project.name);
+  await expect(page.locator("package-types [data-evidence]")).toHaveText(
+    "Types unconfirmed",
+  );
+  await expect(page.locator(".ts-badge")).toHaveCSS(
+    "border-top-style",
+    "dashed",
+  );
+  await page.goto("/package/declared-unconfirmed");
+  await expect(page.locator("package-types [data-evidence]")).toHaveText(
+    "Types declared (unconfirmed)",
+  );
+  await expect(page.locator(".ts-badge")).toHaveCSS(
+    "border-top-style",
+    "dashed",
+  );
 });
 
 test("oversized release archives support older exact versions and reuse predecessor reads", async ({

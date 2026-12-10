@@ -5,6 +5,18 @@ import { env } from "cloudflare:workers";
 export const onRequest = defineMiddleware(async (context, next) => {
   if (context.isPrerendered) return next();
   const key = context.request.headers.get("CF-Connecting-IP") || "unknown";
+  const path = context.url.pathname;
+  if (
+    (path === "/compare" || path === "/share/compare.png") &&
+    env.COMPARE_REQUESTS
+  ) {
+    const { success: compareOk } = await env.COMPARE_REQUESTS.limit({ key });
+    if (!compareOk)
+      return new Response("Too many comparison requests. Try again shortly.", {
+        status: 429,
+        headers: { "Retry-After": "10", "Cache-Control": "no-store" },
+      });
+  }
   const { success } = await env.DYNAMIC_REQUESTS.limit({ key });
   if (!success)
     return new Response("Too many requests. Try again in a minute.", {

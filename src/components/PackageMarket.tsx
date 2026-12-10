@@ -219,6 +219,7 @@ export default function PackageMarket({
         <a
           className="action-chip"
           href={"/compare?" + new URLSearchParams({ a: name, period })}
+          rel="nofollow"
           aria-label="Compare packages"
         >
           <ArrowsRightLeftIcon />
