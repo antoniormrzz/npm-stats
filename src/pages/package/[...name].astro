@@ -55,12 +55,47 @@ const title = data
 const description =
   data?.description ||
   `View ${periods[period].toLowerCase()} npm downloads, release history, dependencies, and install commands for ${name}.`;
+const canonicalPath = detailUrl("package", name, "last-month");
+const packageJsonLd = data
+  ? JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "SoftwareSourceCode",
+          name,
+          version: data.version,
+          description: data.description,
+          url: new URL(canonicalPath, Astro.site).href,
+          codeRepository: data.repo || undefined,
+          license: typeof data.license === "string" ? data.license : undefined,
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            {
+              "@type": "ListItem",
+              position: 1,
+              name: "Home",
+              item: Astro.site!.href,
+            },
+            {
+              "@type": "ListItem",
+              position: 2,
+              name,
+              item: new URL(canonicalPath, Astro.site).href,
+            },
+          ],
+        },
+      ],
+    }).replaceAll("<", "\\u003c")
+  : undefined;
 ---
 
 <Layout
   {title}
   {description}
-  canonical={detailUrl("package", name, period)}
+  canonical={canonicalPath}
+  noindex={Boolean(selected)}
   share={
     data && {
       kind: "package",
@@ -78,6 +113,9 @@ const description =
     }
   }
 >
+  {packageJsonLd && (
+    <script type="application/ld+json" is:inline set:html={packageJsonLd} />
+  )}
   {data ? (
     <>
       <header class="identity">
@@ -124,6 +162,7 @@ const description =
         )}
         <PackageResources
           {name}
+          {period}
           repo={data.repo}
           directory={data.directory}
           home={data.home}

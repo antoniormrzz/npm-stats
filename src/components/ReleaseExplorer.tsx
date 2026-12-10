@@ -174,11 +174,10 @@ export default function ReleaseExplorer({
       </section>
     );
   const link =
-    detailUrl("package", name, period) +
-    "&depVersion=" +
-    encodeURIComponent(version) +
-    (pre ? "&pre=1" : "") +
-    "#dependencies";
+    detailUrl("package", name, period, 1, {
+      depVersion: version,
+      pre: pre ? "1" : undefined,
+    }) + "#dependencies";
   return (
     <Dependencies
       name={name}

@@ -51,10 +51,14 @@ test("search, comparisons and API responses give crawlers the intended signals",
   );
 });
 
-test("both app cards and footer links fit the homepage without hiding overflow", async ({
+test("homepage fits cleanly with privacy in the footer and app cards live on About", async ({
   page,
 }, info) => {
   await page.goto("/");
+  await expect(
+    page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }),
+  ).toHaveAttribute("href", "/privacy");
+  await expect(page.locator(".app-cards")).toHaveCount(0);
   for (const [width, height] of info.project.name === "desktop"
     ? [
         [1280, 720],
@@ -68,49 +72,47 @@ test("both app cards and footer links fit the homepage without hiding overflow",
       ]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => document.fonts.ready);
-    const cards = page.getByRole("complementary");
-    for (const name of ["Electremote", "Givetron"]) {
-      const href = "https://" + name.toLowerCase() + ".netlify.app/";
-      const card = cards.getByRole("link", { name: new RegExp(name) });
-      await expect(card).toHaveAttribute("href", href);
-      await expect(card).toHaveAccessibleDescription("Opens in a new tab.");
-      await expect(
-        page.getByRole("contentinfo").getByRole("link", { name }),
-      ).toHaveAttribute("href", href);
-    }
     const dimensions = await page.evaluate(() => ({
       width: document.documentElement.scrollWidth,
       height: document.documentElement.scrollHeight,
-      searchBottom: document
-        .querySelector(".search-panel")!
-        .getBoundingClientRect().bottom,
-      cardsTop: document.querySelector(".app-cards")!.getBoundingClientRect()
-        .top,
       footerBottom: document.querySelector("footer")!.getBoundingClientRect()
         .bottom,
     }));
     expect(dimensions.width).toBeLessThanOrEqual(width);
-    expect(dimensions.cardsTop).toBeGreaterThanOrEqual(dimensions.searchBottom);
     if (width >= 1280) {
       expect(dimensions.height).toBeLessThanOrEqual(height);
       expect(dimensions.footerBottom).toBeLessThanOrEqual(height + 1);
     }
   }
+  await page.goto("/about");
+  const cards = page.getByRole("complementary");
+  for (const name of ["Electremote", "Givetron"]) {
+    const href = "https://" + name.toLowerCase() + ".netlify.app/";
+    const card = cards.getByRole("link", { name: new RegExp(name) });
+    await expect(card).toHaveAttribute("href", href);
+    await expect(card).toHaveAccessibleDescription("Opens in a new tab.");
+  }
+  await page.goto("/privacy");
+  await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
 });
 
 test("only successful public representations can enter a shared response cache", async ({
   request,
 }) => {
-  const path = "/package/demo?period=last-month";
-  expect((await request.get(path)).headers()["cache-control"]).toMatch(
-    /s-maxage=[1-9]/,
-  );
-  for (const response of [
+  const path = "/package/demo";
+  for (const cacheable of [
+    await request.get(path),
     await request.get(path, { headers: { Cookie: "session=test" } }),
-    await request.get(path + "&noise=test"),
-    await request.get(path + "&period=last-week"),
-    await request.get("/package/absent"),
+    await request.get(path + "?noise=test"),
     await request.get("/api/search?q=demo"),
+    await request.get("/privacy"),
   ])
-    expect(response.headers()["cache-control"]).toContain("no-store");
+    expect(cacheable.headers()["cache-control"]).toMatch(/s-maxage=[1-9]/);
+  for (const uncacheable of [
+    await request.get(path, { headers: { Authorization: "Bearer test" } }),
+    await request.get(path + "?period=last-month&period=last-week"),
+    await request.get("/package/absent"),
+    await request.get("/search?q=demo"),
+  ])
+    expect(uncacheable.headers()["cache-control"]).toContain("no-store");
 });

@@ -27,9 +27,9 @@ test("built server, metadata, sitemap, caching and registry errors", async ({
     for (const part of [
       "npm Download Statistics for " + pkg,
       "readme-usage",
-      'rel="canonical" href="https://www.npmstats.info/package/' +
-        pkg +
-        '?period=last-month"',
+      'rel="canonical" href="https://www.npmstats.info/package/' + pkg + '"',
+      '"@type":"SoftwareSourceCode"',
+      '"@type":"BreadcrumbList"',
       "language-js",
       "token keyword",
       "raw.githubusercontent.com/demo/project/HEAD/media/demo.png",
@@ -42,13 +42,15 @@ test("built server, metadata, sitemap, caching and registry errors", async ({
   ).json();
   expect(log["/" + pkg]).toBe(1);
   const sitemap = await (await request.get("/sitemap.xml")).text();
-  expect(sitemap).toContain(
-    "https://www.npmstats.info/package/lodash?period=last-month",
-  );
-  expect(sitemap).toContain("%2F");
-  expect(await (await request.get("/robots.txt")).text()).toContain(
-    "https://www.npmstats.info/sitemap.xml",
-  );
+  expect(sitemap).toContain("https://www.npmstats.info/package/lodash");
+  expect(sitemap).toContain("https://www.npmstats.info/package/@");
+  expect(sitemap).toContain("https://www.npmstats.info/compare?a=react");
+  expect(sitemap).not.toContain("/sponsor</loc>");
+  expect(sitemap).not.toContain("/search</loc>");
+  const robots = await (await request.get("/robots.txt")).text();
+  expect(robots).toContain("https://www.npmstats.info/sitemap.xml");
+  expect(robots).toContain("Disallow: /api/");
+  expect(robots).not.toContain("Disallow: /share/");
   for (const [url, code, message] of [
     ["/package/absent", 404, "Package Not Found"],
     ["/user/none", 404, "User Not Found"],
@@ -71,7 +73,7 @@ test("lookup, period navigation, chart, install controls and clipboard", async (
   await page.goto("/");
   await page.getByRole("searchbox").fill("@demo/tool");
   await page.getByRole("button", { name: "Search" }).click();
-  await expect(page).toHaveURL(/%40demo%2Ftool\?period=last-month/i);
+  await expect(page).toHaveURL(/\/package\/@demo\/tool$/);
   await expect(page.getByRole("heading", { name: "@demo/tool" })).toBeVisible();
   await expect(page.locator(".stock-plot svg").first()).toBeVisible();
   await page.getByRole("link", { name: "Daily", exact: true }).click();
@@ -351,7 +353,7 @@ test("package content remains indexable through download outages and recovers", 
     await expect(page.locator("h1").first()).toHaveText(name);
     await expect(page.locator("link[rel=canonical]")).toHaveAttribute(
       "href",
-      "https://www.npmstats.info" + path,
+      "https://www.npmstats.info/package/" + name,
     );
     await expect(page.locator("meta[name=robots]")).toHaveCount(0);
     await expect(page.locator(".markdown-body")).toContainText(
@@ -409,10 +411,11 @@ test("sitemap contains distinct canonical locations and no synthetic last-modifi
       (s) => s && new URL(s).origin === "https://www.npmstats.info",
     ),
   ).toBe(true);
-  expect(result.urls.some((s) => s?.includes("%2F"))).toBe(true);
+  expect(result.urls.some((s) => s?.includes("/package/@"))).toBe(true);
+  expect(result.urls.some((s) => s?.includes("period=last-month"))).toBe(false);
   expect(result.urls).toEqual(
     expect.arrayContaining(
-      ["/about", "/sponsor", "/user/antoniormrzz?period=last-month"].map(
+      ["/about", "/privacy", "/user/antoniormrzz"].map(
         (p) => "https://www.npmstats.info" + p,
       ),
     ),

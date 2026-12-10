@@ -14,10 +14,13 @@ const { kind, name, period, page, sort } = Astro.props;
   {Object.entries(periods).map(([key, label]) => (
     <a
       aria-current={period === key ? "page" : undefined}
-      href={
-        detailUrl(kind, name, key as Period, page) +
-        (sort && sort !== "recent" ? "&sort=" + sort : "")
-      }
+      href={detailUrl(
+        kind,
+        name,
+        key as Period,
+        page,
+        sort && sort !== "recent" ? { sort } : undefined,
+      )}
     >
       {label}
     </a>

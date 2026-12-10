@@ -20,10 +20,14 @@ test("published links round trip once for all four periods", () => {
       detailUrl("package", "@scope/name", periodOf(p)),
       "http://test",
     );
-    assert.equal(url.pathname, "/package/%40scope%2Fname");
+    assert.equal(url.pathname, "/package/@scope/name");
     assert.equal(nameFromPath(url.pathname, "package"), "@scope/name");
-    assert.equal(url.searchParams.get("period"), p);
+    assert.equal(
+      url.searchParams.get("period"),
+      p === "last-month" ? null : p,
+    );
   }
+  assert.equal(nameFromPath("/package/%40scope%2Fname", "package"), "@scope/name");
   assert.equal(nameFromPath("/package/%2540scope%252Fname", "package"), "");
   assert.equal(periodOf(null), "last-month");
   assert.equal(pageOf("0"), 0);

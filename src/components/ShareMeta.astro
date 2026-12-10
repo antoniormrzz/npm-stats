@@ -1,34 +1,73 @@
 ---
-import { periods, type Kind, type Period } from "../domain/packages";
-export interface ShareDetails {
-  kind: Kind;
-  name: string;
-  period: Period;
-  summary: string;
-}
-interface Props extends ShareDetails {
+import { detailUrl, periods, type Kind, type Period } from "../domain/packages";
+export type ShareDetails =
+  | {
+      kind: Kind;
+      name: string;
+      period: Period;
+      summary: string;
+    }
+  | {
+      kind: "compare";
+      names: string[];
+      period: Period;
+      growth: boolean;
+      summary: string;
+    };
+interface Props {
+  share?: ShareDetails;
+  title: string;
+  description: string;
   canonical: string;
 }
-const { kind, name, period, summary, canonical } = Astro.props;
-const handle = kind === "user" ? "@" + name : name;
-const title = handle + " · " + periods[period] + " npm downloads";
-const image = new URL("/share/" + kind + ".png", Astro.site);
-image.search = new URLSearchParams({ name, period }).toString();
-const alt = title + ". " + summary;
+const { share, title: pageTitle, description, canonical } = Astro.props;
+let ogType = "website";
+let ogTitle = pageTitle;
+let ogDescription = description;
+let ogUrl = canonical;
+let image: URL;
+let alt = pageTitle;
+
+if (share && share.kind === "compare") {
+  ogTitle = share.names.join(" vs ") + " · npm download comparison";
+  ogDescription = share.summary;
+  image = new URL("/share/compare.png", Astro.site);
+  const params = new URLSearchParams();
+  share.names.forEach((n, i) => params.set(["a", "b", "c", "d", "e"][i], n));
+  if (share.period !== "last-month") params.set("period", share.period);
+  if (share.growth) params.set("mode", "growth");
+  image.search = params.toString();
+  alt = ogTitle + ". " + share.summary;
+} else if (share) {
+  const handle = share.kind === "user" ? "@" + share.name : share.name;
+  ogType = share.kind === "user" ? "profile" : "website";
+  ogTitle = handle + " · " + periods[share.period] + " npm downloads";
+  ogDescription = share.summary;
+  ogUrl = detailUrl(share.kind, share.name, share.period);
+  image = new URL("/share/" + share.kind + ".png", Astro.site);
+  image.search = new URLSearchParams({
+    name: share.name,
+    period: share.period,
+  }).toString();
+  alt = ogTitle + ". " + share.summary;
+} else {
+  image = new URL("/og-default.png", Astro.site);
+  alt = "npmstats — Explore npm package and maintainer download statistics.";
+}
 ---
 
-<meta property="og:type" content={kind === "user" ? "profile" : "website"} />
+<meta property="og:type" content={ogType} />
 <meta property="og:site_name" content="npmstats" />
-<meta property="og:url" content={new URL(canonical, Astro.site)} />
-<meta property="og:title" content={title} />
-<meta property="og:description" content={summary} />
+<meta property="og:url" content={new URL(ogUrl, Astro.site)} />
+<meta property="og:title" content={ogTitle} />
+<meta property="og:description" content={ogDescription} />
 <meta property="og:image" content={image} />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content={alt} />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content={title} />
-<meta name="twitter:description" content={summary} />
+<meta name="twitter:title" content={ogTitle} />
+<meta name="twitter:description" content={ogDescription} />
 <meta name="twitter:image" content={image} />
 <meta name="twitter:image:alt" content={alt} />

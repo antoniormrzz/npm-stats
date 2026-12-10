@@ -30,7 +30,6 @@ export default defineConfig({
         NPMSTATS_PACKAGE_INDEX: api + "/package-index",
         NPMSTATS_DOWNLOADS: api,
         NPMSTATS_TIMEOUT_MS: "1000",
-        GOOGLE_ANALYTICS_ID: "",
       },
     },
   ],

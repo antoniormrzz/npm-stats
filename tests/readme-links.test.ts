@@ -8,18 +8,18 @@ const link = (href: string) => readmeLinkUrl(href, "current", repo, "docs");
 
 test("README package links preserve the supported npm destination", () => {
   for (const [href, path] of [
-    ["https://npmjs.com/package/react/", "/package/react?period=last-month"],
+    ["https://npmjs.com/package/react/", "/package/react"],
     [
       "//www.npmjs.com/package/@demo/tool?activeTab=dependencies",
-      "/package/%40demo%2Ftool?period=last-month#dependencies",
+      "/package/@demo/tool#dependencies",
     ],
     [
       "http://npmjs.com/package/%40demo%2Ftool?activeTab=readme",
-      "/package/%40demo%2Ftool?period=last-month#readme",
+      "/package/@demo/tool#readme",
     ],
     [
       "https://www.npmjs.com/package/react#readme",
-      "/package/react?period=last-month#readme",
+      "/package/react#readme",
     ],
   ])
     assert.equal(link(href), path);

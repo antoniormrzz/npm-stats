@@ -37,7 +37,7 @@ const stats = data?.stats;
 const measured = new Map(stats?.ranked.map((r) => [r.name, r.downloads]));
 const top = stats?.ranked.slice(0, 50) ?? [];
 const sort = listingOrder(Astro.url.searchParams.get("sort"));
-const sortQuery = sort === "recent" ? "" : "&sort=" + sort;
+const sortParam = sort === "recent" ? undefined : { sort };
 const packages = pageItems(
   orderListings(data?.entries ?? [], sort, measured),
   page,
@@ -46,12 +46,27 @@ const title = data
   ? `@${name} · ${periods[period]} npm downloads${page > 1 ? " · Page " + page : ""} | npmstats`
   : "User unavailable | npmstats";
 const description = `Explore ${periods[period].toLowerCase()} download counts, trends, and top npm packages maintained by @${name}.`;
+const canonicalPath = detailUrl("user", name, "last-month");
+const profileJsonLd = data
+  ? JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "ProfilePage",
+      url: new URL(canonicalPath, Astro.site).href,
+      mainEntity: {
+        "@type": "Person",
+        name: data.displayName || "@" + name,
+        alternateName: "@" + name,
+        url: new URL(canonicalPath, Astro.site).href,
+      },
+    }).replaceAll("<", "\\u003c")
+  : undefined;
 ---
 
 <Layout
   {title}
   {description}
-  canonical={detailUrl("user", name, period, page)}
+  canonical={canonicalPath}
+  noindex={page > 1 || sort !== "recent"}
   share={
     data && {
       kind: "user",
@@ -69,6 +84,9 @@ const description = `Explore ${periods[period].toLowerCase()} download counts, t
     }
   }
 >
+  {profileJsonLd && (
+    <script type="application/ld+json" is:inline set:html={profileJsonLd} />
+  )}
   {data ? (
     <>
       <header class="identity maintainer">
@@ -203,7 +221,7 @@ const description = `Explore ${periods[period].toLowerCase()} download counts, t
       <Pagination
         {page}
         pages={data.pages}
-        url={(p) => detailUrl("user", name, period, p) + sortQuery}
+        url={(p) => detailUrl("user", name, period, p, sortParam)}
       />
     </>
   ) : (

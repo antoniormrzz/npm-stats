@@ -15,14 +15,14 @@ export function npmAlias(url: URL) {
   );
   if (!match || !validName(match[1], "package")) return;
   const [, name, release] = match;
-  const canonical = detailUrl("package", name, period);
+  const canonicalPath = detailUrl("package", name, "last-month");
   if (
     !release &&
     !url.searchParams.has("activeTab") &&
-    url.pathname === canonical.split("?")[0]
+    url.pathname === canonicalPath
   )
     return;
-  const selected = release || url.searchParams.get("depVersion");
+  const selected = release || url.searchParams.get("depVersion") || undefined;
   const tab = url.searchParams.get("activeTab");
   const anchor =
     selected || tab === "dependencies"
@@ -30,12 +30,17 @@ export function npmAlias(url: URL) {
       : tab === "readme"
         ? "#readme"
         : "";
-  const pre = url.searchParams.get("pre") === "1" ? "&pre=1" : "";
-  const from = selected && url.searchParams.get("depFrom");
+  const pre =
+    selected && url.searchParams.get("pre") === "1" ? "1" : undefined;
+  const from = (selected && url.searchParams.get("depFrom")) || undefined;
+  const source =
+    url.searchParams.get("source") === "jsdelivr" ? "jsdelivr" : undefined;
   return (
-    canonical +
-    (selected ? "&depVersion=" + encodeURIComponent(selected) + pre : "") +
-    (from ? "&depFrom=" + encodeURIComponent(from) : "") +
-    anchor
+    detailUrl("package", name, period, 1, {
+      source,
+      depVersion: selected,
+      pre,
+      depFrom: from,
+    }) + anchor
   );
 }

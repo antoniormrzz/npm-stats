@@ -79,7 +79,7 @@ test("sort the entire maintainer listing and retain the order across pages and p
   await page.goto("/");
   await expect(
     page.getByRole("link", { name: "Evan You's Profile", exact: true }),
-  ).toHaveAttribute("href", "/user/yyx990803?period=last-month&sort=downloads");
+  ).toHaveAttribute("href", "/user/yyx990803?sort=downloads");
   await expect(
     page.getByRole("link", {
       name: "Fastest growing test runner",

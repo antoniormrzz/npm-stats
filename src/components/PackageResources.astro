@@ -1,15 +1,23 @@
 ---
 import { linkAttributes } from "../domain/links";
-import { repoUrl } from "../domain/packages";
-import { CurrencyDollarIcon, HomeIcon } from "@heroicons/react/20/solid";
+import { repoUrl, type Period } from "../domain/packages";
+import {
+  ArrowsRightLeftIcon,
+  CurrencyDollarIcon,
+  HomeIcon,
+} from "@heroicons/react/20/solid";
 interface Props {
   name: string;
+  period?: Period;
   funding: { href: string; label: string }[];
   repo?: string;
   directory?: string;
   home?: string;
 }
-const { name, repo, directory, home, funding } = Astro.props;
+const { name, period, repo, directory, home, funding } = Astro.props;
+const compareParams = new URLSearchParams({ a: name });
+if (period && period !== "last-month") compareParams.set("period", period);
+const compareHref = "/compare?" + compareParams.toString();
 const links = [
   { label: "npm", mark: "npm", href: "https://www.npmjs.com/package/" + name },
   { label: "Homepage", Icon: HomeIcon, href: home },
@@ -32,6 +40,14 @@ const links = [
 ---
 
 <nav class="resource-links" aria-label="Package resources">
+  <a
+    class="resource-compare"
+    href={compareHref}
+    aria-label={"Compare " + name + " with other packages"}
+  >
+    <ArrowsRightLeftIcon aria-hidden="true" />
+    Compare
+  </a>
   {links.map(
     ({ label, mark, href, Icon }) =>
       href && (

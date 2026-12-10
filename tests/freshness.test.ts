@@ -102,7 +102,7 @@ test("decoded source limits also apply to streamed bodies without a length", asy
   assert.equal(await boundedText(new Response("💚"), 4), "💚");
 });
 
-test("edge responses share identical query permutations while expiries, cookies, errors, and unknown inputs bypass storage", async () => {
+test("edge responses share identical query permutations, ignore cookies/noise, and bypass only invalid or uncacheable inputs", async () => {
   const { publicResponse } = await import("../src/server/edge-cache.ts");
   const stored = new Map<string, Response>();
   const pending: Promise<unknown>[] = [];
@@ -133,16 +133,20 @@ test("edge responses share identical query permutations while expiries, cookies,
   );
   assert.match(first.headers.get("cache-control")!, /s-maxage=2[23]$/);
   await Promise.all(pending);
-  assert.equal(
-    await (
-      await publicResponse(request("period=last-week&sort=name"), render, edge)
-    ).text(),
-    "1",
-  );
   for (const req of [
-    request("noise=1"),
+    request("period=last-week&sort=name"),
+    request("period=last-week&sort=name&utm_source=test"),
+    request("period=last-week&sort=name", {
+      Cookie: "session=bypass",
+      "Cache-Control": "no-cache",
+    }),
+  ]) {
+    assert.equal(await (await publicResponse(req, render, edge)).text(), "1");
+  }
+  for (const req of [
     request("sort=nonexistent"),
-    request("period=last-week&sort=name", { Cookie: "x" }),
+    new Request("https://site.test/search?q=react"),
+    request("period=last-week&sort=name", { Authorization: "Bearer x" }),
   ]) {
     assert.equal(
       (await publicResponse(req, render, edge)).headers.get("cache-control"),
@@ -161,6 +165,24 @@ test("edge responses share identical query permutations while expiries, cookies,
     );
   }
   assert.equal(stored.size, 1);
+  // /api/search caches normalized queries and ignores extra params.
+  const searchRes = await publicResponse(
+    new Request("https://site.test/api/search?q=+react+&noise=1"),
+    render,
+    edge,
+  );
+  assert.match(searchRes.headers.get("cache-control")!, /s-maxage=2[23]$/);
+  await Promise.all(pending);
+  assert.equal(
+    await (
+      await publicResponse(
+        new Request("https://site.test/api/search?q=react"),
+        render,
+        edge,
+      )
+    ).text(),
+    await searchRes.text(),
+  );
 });
 
 test("one Worker refresh owns stale I/O while other invocations can read the same stale value", async () => {

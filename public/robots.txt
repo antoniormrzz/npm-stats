@@ -1,4 +1,9 @@
 User-agent: *
+Disallow: /api/
 Disallow: /search/resolve
+Disallow: /*?*depVersion=
+Disallow: /*?*depFrom=
+Disallow: /*?*sort=
+Disallow: /*?*page=
 
 Sitemap: https://www.npmstats.info/sitemap.xml

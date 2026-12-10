@@ -1,5 +1,6 @@
 ---
 import { linkAttributes } from "../domain/links";
+import { apps } from "../data/apps";
 import ReachShield from "../components/ReachShield.astro";
 import { reachTiers } from "../domain/reach";
 import Layout from "../layouts/Layout.astro";
@@ -80,10 +81,8 @@ import { ArrowUpRightIcon, BanknotesIcon } from "@heroicons/react/20/solid";
       shared under{" "}
       <a {...linkAttributes("https://creativecommons.org/publicdomain/zero/1.0/")}>CC0</a>. Each
       npm handle seeds its own portrait. Package READMEs can load images from
-      their publishers’ hosts.
-      {import.meta.env.PROD &&
-        process.env.GOOGLE_ANALYTICS_ID &&
-        " This site also uses Google Analytics to measure visits."}
+      their publishers’ hosts. This site uses cookie-free Cloudflare Web
+      Analytics to measure overall visits and performance.
     </p>
     <p>
       I'd like to thank the npm developers (literally, THE npm dev team) who
@@ -106,7 +105,7 @@ import { ArrowUpRightIcon, BanknotesIcon } from "@heroicons/react/20/solid";
     </p>
     <p>
       I'm usually available for hire. You can see my work on{" "}
-      <a {...linkAttributes("https://github.com/antoniormrzz/npm-stats")}>
+      <a {...linkAttributes("https://github.com/antoniormrzz")}>
         GitHub <ArrowUpRightIcon aria-hidden="true" />
       </a>{" "}
       and{" "}
@@ -119,5 +118,15 @@ import { ArrowUpRightIcon, BanknotesIcon } from "@heroicons/react/20/solid";
       You can also contact me at{" "}
       <a href="mailto:sepehralizade@live.com">my email</a>
     </p>
+    <h2>More apps</h2>
+    <aside class="app-cards" aria-label="More apps by Antonio Ramirez">
+      {apps.map(({ name, href, icon, description }) => (
+        <a class="app-card" {...linkAttributes(href)}>
+          <img src={icon} width="48" height="48" alt="" />
+          <span><strong>{name}</strong><small>{description}</small></span>
+          <ArrowUpRightIcon aria-hidden="true" />
+        </a>
+      ))}
+    </aside>
   </div>
 </Layout>

@@ -1,16 +1,18 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { detailUrl } from "../domain/packages";
-import { apps } from "../data/apps";
-import { linkAttributes } from "../domain/links";
-import { ArrowUpRightIcon } from "@heroicons/react/20/solid";
 import RegistrySearch from "../components/RegistrySearch.astro";
 const siteData = JSON.stringify({
   "@context": "https://schema.org",
   "@type": "WebSite",
   name: "npmstats",
   url: Astro.site!.href,
-});
+  potentialAction: {
+    "@type": "SearchAction",
+    target: new URL("/search?q={search_term_string}", Astro.site).href,
+    "query-input": "required name=search_term_string",
+  },
+}).replaceAll("<", "\\u003c");
 ---
 
 <Layout>
@@ -28,10 +30,11 @@ const siteData = JSON.stringify({
       <h1>
         Explore npm
         <br />
-        <em>download statistics.</em>
+        <em>package &amp; maintainer stats.</em>
       </h1>
       <p>
-        Find download trends, releases, and dependencies for npm packages.
+        Track download trends, compare packages, inspect release dependencies,
+        and share your npm maintainer profile.
       </p>
     </div>
   </section>
@@ -46,9 +49,9 @@ const siteData = JSON.stringify({
         </a>
       ))}
       <a
-        href={
-          detailUrl("user", "yyx990803", "last-month") + "&sort=downloads"
-        }
+        href={detailUrl("user", "yyx990803", "last-month", 1, {
+          sort: "downloads",
+        })}
       >
         Evan You's Profile{" "}
         <span aria-hidden="true">↗</span>
@@ -58,13 +61,4 @@ const siteData = JSON.stringify({
       </a>
     </div>
   </section>
-  <aside class="app-cards" aria-label="More apps by Antonio Ramirez">
-    {apps.map(({ name, href, icon, description }) => (
-      <a class="app-card" {...linkAttributes(href)} rel="noopener sponsored">
-        <img src={icon} width="48" height="48" alt="" />
-        <span><strong>{name}</strong><small>{description}</small></span>
-        <ArrowUpRightIcon aria-hidden="true" />
-      </a>
-    ))}
-  </aside>
 </Layout>

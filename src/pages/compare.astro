@@ -87,14 +87,25 @@ const label = (n: number) =>
 <Layout
   title={
     names.length >= 2
-      ? names.join(" vs ") + " · npm download comparison"
-      : "Compare npm downloads"
+      ? names.join(" vs ") + " · npm download comparison | npmstats"
+      : "Compare npm downloads | npmstats"
   }
   description={result
     ? `Compare ${periods[period].toLowerCase()} npm download ${growth ? "growth" : "counts"} for ${names.join(", ")}.`
     : "Compare download counts and growth for up to five npm packages over the same dates."}
   noindex={hasErrors || names.length === 1}
   canonical={canonicalQuery.size ? "/compare?" + canonicalQuery : "/compare"}
+  share={
+    result && !hasErrors
+      ? {
+          kind: "compare",
+          names,
+          period,
+          growth,
+          summary: `Compare ${periods[period].toLowerCase()} npm download ${growth ? "growth" : "counts"} for ${names.join(", ")}.`,
+        }
+      : undefined
+  }
 >
   <h1 class="comparison-title">Compare packages</h1>
   {hasErrors && <ComparisonForm {names} {errors} {period} {growth} />}

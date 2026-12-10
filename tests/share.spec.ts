@@ -44,12 +44,11 @@ test("social crawlers find period-specific images in the initial HTML", async ({
   });
   try {
     const page = await context.newPage();
-    for (const [kind, name, period] of [
-      ["package", "@demo/tool", "last-week"],
-      ["user", "sort-example", "last-year"],
+    for (const [kind, name, period, canonical] of [
+      ["package", "@demo/tool", "last-week", "/package/@demo/tool"],
+      ["user", "sort-example", "last-year", "/user/sort-example"],
     ]) {
-      const path =
-        "/" + kind + "/" + encodeURIComponent(name) + "?period=" + period;
+      const path = canonical + "?period=" + period;
       await page.goto(path);
       const meta = (property: string) =>
         page.locator('meta[property="' + property + '"]');
@@ -62,6 +61,10 @@ test("social crawlers find period-specific images in the initial HTML", async ({
       await expect(meta("og:url")).toHaveAttribute(
         "content",
         "https://www.npmstats.info" + path,
+      );
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+        "href",
+        "https://www.npmstats.info" + canonical,
       );
       await expect(meta("og:image:alt")).toHaveAttribute(
         "content",
@@ -100,9 +103,30 @@ test("social crawlers find period-specific images in the initial HTML", async ({
       "/share/user.png?name=none",
       "/share/user.png?name=%2F",
       "/share/package.png?name=x&period=bad",
+      "/share/compare.png?a=react",
     ]) {
       expect((await request.get(path)).status()).toBe(404);
     }
+    await page.goto("/");
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+      "content",
+      "https://www.npmstats.info/og-default.png",
+    );
+    await page.goto("/compare?a=react&b=vue&mode=growth");
+    await expect(page).toHaveTitle(/\| npmstats$/);
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+      "content",
+      "https://www.npmstats.info/share/compare.png?a=react&b=vue&mode=growth",
+    );
+    const compareImg = await request.get(
+      "/share/compare.png?a=" + "a".repeat(200) + "&b=vue&mode=growth",
+    );
+    expect(compareImg.status()).toBe(200);
+    expect(await sharp(await compareImg.body()).metadata()).toMatchObject({
+      width: 1200,
+      height: 630,
+      format: "png",
+    });
   } finally {
     await context.close();
   }

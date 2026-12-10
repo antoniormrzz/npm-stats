@@ -25,6 +25,8 @@ function escape(value: string) {
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;")
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
 }
 function shorten(value: string, limit: number) {
@@ -155,19 +157,69 @@ export function shareImage(kind: Kind, name: string, period: Period) {
       ${label(stats?.info ?? "Compare npm packages and follow maintainers.", 64, 574, 24, muted)}
       <text x="1136" y="574" text-anchor="end" font-size="22" fill="${muted}">${stats?.end ? "Through " + escape(stats.end) : "npmstats.info"}</text>
     </svg>`;
-    const { Resvg } = await import("@cf-wasm/resvg");
-    const renderer = await Resvg.async(svg, {
-      font: { fontBuffers, defaultFontFamily: "Inter" },
-    });
+    return renderSvg(svg);
+  });
+}
+
+async function renderSvg(svg: string) {
+  const { Resvg } = await import("@cf-wasm/resvg");
+  const renderer = await Resvg.async(svg, {
+    font: { fontBuffers, defaultFontFamily: "Inter" },
+  });
+  try {
+    const pixels = renderer.render();
     try {
-      const pixels = renderer.render();
-      try {
-        return pixels.asPng();
-      } finally {
-        pixels.free();
-      }
+      return pixels.asPng();
     } finally {
-      renderer.free();
+      pixels.free();
     }
+  } finally {
+    renderer.free();
+  }
+}
+
+const compareColors = ["#93c2ed", "#dbb989", "#b2a5e4", "#81ceb9", "#ed9fba"];
+
+export function compareShareImage(
+  names: string[],
+  period: Period,
+  growth: boolean,
+) {
+  const key =
+    "compare/" + names.join(",") + "/" + period + "/" + (growth ? "growth" : "downloads");
+  return images(key, async () => {
+    const headline = shorten(
+      "Compare " + names.map((n) => shorten(n, 20)).join(" vs "),
+      46,
+    );
+    const size = Math.min(62, Math.max(36, Math.floor(1040 / (headline.length * 0.72))));
+    const items = names
+      .slice(0, 5)
+      .map((name, i) => {
+        const y = 342 + i * 36;
+        return `<circle cx="74" cy="${y - 8}" r="7" fill="${compareColors[i]}"/>${label(shorten(name, 34), 96, y, 24, ink, 600)}`;
+      })
+      .join("");
+    const metric =
+      periods[period].toUpperCase() +
+      " NPM " +
+      (growth ? "GROWTH" : "DOWNLOADS");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" font-family="Inter, sans-serif">
+      <defs>
+        <linearGradient id="bg" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#1b283b"/><stop offset="1" stop-color="#0a0f17"/></linearGradient>
+      </defs>
+      <rect width="1200" height="630" fill="url(#bg)"/>
+      ${logo(64, 48, 50)}
+      ${label("npmstats", 128, 86, 36, ink, 700)}
+      <text x="1136" y="80" text-anchor="end" font-size="22" font-weight="600" fill="${muted}">COMPARISON</text>
+      ${label(headline, 64, 206, size, ink, 700)}
+      <path d="M64 251h1072M64 513h1072" stroke="#364252"/>
+      ${label(metric, 64, 298, 20, muted, 650)}
+      ${items}
+      ${logo(860, 286, 190)}
+      ${label("Compare npm download trends side by side.", 64, 574, 24, muted)}
+      <text x="1136" y="574" text-anchor="end" font-size="22" fill="${muted}">npmstats.info</text>
+    </svg>`;
+    return renderSvg(svg);
   });
 }

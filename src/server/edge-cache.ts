@@ -2,9 +2,11 @@ import {
   periods,
   validName,
   nameFromPath,
+  packagePath,
   pageOf,
 } from "../domain/packages.ts";
 import { sortModes } from "../domain/listings.ts";
+import { maxQueryLength, normalizeQuery } from "../domain/search.ts";
 
 const validators: Record<string, (s: string) => boolean> = {
   period: (s) => Object.hasOwn(periods, s),
@@ -18,36 +20,29 @@ const version = (s: string) => /^[\w.+-]{1,256}$/.test(s);
 const pkg = (s: string) => s.length <= 214 && validName(s, "package");
 export function publicCacheKey(request: Request) {
   const url = new URL(request.url);
-  // GA cookies are consumed in the visitor's browser. The server renders the
-  // same public document for these visitors and first-time visitors.
-  const cookies = request.headers.get("Cookie");
-  const privateCookies =
-    cookies &&
-    cookies
-      .split(";")
-      .some((pair) => !/^_ga(?:_[A-Za-z0-9]+)?=[^;]*$/.test(pair.trim()));
+  // All served pages and public APIs are anonymous: ignore incoming cookies
+  // and client Cache-Control directives so callers cannot force cache bypasses.
   if (
     (request.method !== "GET" && request.method !== "HEAD") ||
-    privateCookies ||
     ["Authorization", "Range", "If-None-Match", "If-Modified-Since"].some((h) =>
       request.headers.has(h),
-    ) ||
-    /no-cache|no-store|max-age=0/i.test(
-      request.headers.get("Cache-Control") ?? "",
     )
   )
     return;
   const path = url.pathname;
   let keys: string[];
-  if (path.startsWith("/package/") && pkg(nameFromPath(path, "package")))
+  if (path.startsWith("/package/")) {
+    const name = nameFromPath(path, "package");
+    if (!pkg(name)) return;
+    url.pathname = "/package/" + packagePath(name);
     keys = ["period", "source", "depFrom", "depVersion", "pre"];
-  else if (
+  } else if (
     path.startsWith("/user/") &&
     nameFromPath(path, "user") &&
     path.length <= 230
   )
     keys = ["period", "page", "sort"];
-  else if (path === "/compare")
+  else if (path === "/compare" || path === "/share/compare.png")
     keys = ["a", "b", "c", "d", "e", "period", "mode"];
   else if (path === "/share/package.png" || path === "/share/user.png")
     keys = ["name", "period"];
@@ -58,24 +53,37 @@ export function publicCacheKey(request: Request) {
   )
     keys = ["name", "version"];
   else if (path === "/api/releases") keys = ["name", "version", "from", "pre"];
-  else if (["/", "/about", "/sponsor", "/search"].includes(path)) keys = [];
-  else return;
-  for (const [key, value] of url.searchParams) {
+  else if (path === "/api/search") {
+    const q = normalizeQuery(url.searchParams.get("q") || "");
+    if (q.length < 2 || q.length > maxQueryLength) return;
+    url.search = "";
+    url.searchParams.set("q", q);
+    url.searchParams.set("_responseVersion", "4");
+    return new Request(url);
+  } else if (["/", "/about", "/sponsor", "/privacy"].includes(path)) keys = [];
+  else if (path === "/search") {
+    if (
+      ["q", "page", "period", "lookup"].some((p) => url.searchParams.has(p))
+    )
+      return;
+    keys = [];
+  } else return;
+  for (const key of [...new Set(url.searchParams.keys())]) {
+    if (!keys.includes(key)) {
+      url.searchParams.delete(key);
+      continue;
+    }
+    const values = url.searchParams.getAll(key);
     const valid =
       validators[key] ??
       (["depVersion", "depFrom", "version", "from"].includes(key)
         ? version
         : pkg);
-    if (
-      !keys.includes(key) ||
-      url.searchParams.getAll(key).length !== 1 ||
-      !valid(value)
-    )
-      return;
+    if (values.length !== 1 || !valid(values[0])) return;
   }
   url.searchParams.sort();
   // Cached HTML carries the script policy from the release that rendered it.
-  url.searchParams.set("_responseVersion", "3");
+  url.searchParams.set("_responseVersion", "4");
   return new Request(url);
 }
 

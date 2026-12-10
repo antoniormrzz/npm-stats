@@ -19,5 +19,8 @@ export const GET: APIRoute = async ({ url, request }) => {
     partial:
       !matches.results || matches.userUnavailable || matches.exactUnavailable,
   };
-  return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+  return Response.json(
+    result,
+    result.partial ? { headers: { "Cache-Control": "no-store" } } : undefined,
+  );
 };

@@ -1,17 +1,51 @@
 import type { APIRoute } from "astro";
 import { periods, validName, periodOf } from "../../domain/packages";
 import { Missing } from "../../server/npm";
-import { shareImage } from "../../server/share-image";
+import { compareShareImage, shareImage } from "../../server/share-image";
+
+const compareKeys = ["a", "b", "c", "d", "e"];
 
 export const GET: APIRoute = async ({ params, url }) => {
   const kind = params.kind,
-    name = url.searchParams.get("name") ?? "",
     period = url.searchParams.get("period");
+  if (period !== null && !Object.hasOwn(periods, period))
+    return new Response(null, { status: 404 });
+
+  if (kind === "compare") {
+    const mode = url.searchParams.get("mode");
+    if (mode !== null && mode !== "growth" && mode !== "downloads")
+      return new Response(null, { status: 404 });
+    const names = compareKeys
+      .map((k) => url.searchParams.get(k)?.trim() ?? "")
+      .filter(Boolean);
+    if (
+      names.length < 2 ||
+      new Set(names).size !== names.length ||
+      names.some((n) => n.length > 214 || !validName(n, "package"))
+    )
+      return new Response(null, { status: 404 });
+    try {
+      const bytes = await compareShareImage(
+        names,
+        periodOf(period),
+        mode === "growth",
+      );
+      return new Response(new Uint8Array(bytes), {
+        headers: { "Content-Type": "image/png" },
+      });
+    } catch {
+      return new Response(null, {
+        status: 503,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+  }
+
+  const name = url.searchParams.get("name") ?? "";
   if (
     (kind !== "user" && kind !== "package") ||
     name.length > 214 ||
-    !validName(name, kind) ||
-    (period !== null && !Object.hasOwn(periods, period))
+    !validName(name, kind)
   )
     return new Response(null, { status: 404 });
   try {

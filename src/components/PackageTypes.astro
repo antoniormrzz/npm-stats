@@ -22,6 +22,7 @@ const { name, version, manifest } = Astro.props;
   </BadgeTip>
 </package-types>
 <script>
+  import { detailUrl } from "../domain/packages";
   class PackageTypes extends HTMLElement {
     async connectedCallback() {
       try {
@@ -35,7 +36,7 @@ const { name, version, manifest } = Astro.props;
         if (community) {
           const link =
             this.querySelector<HTMLAnchorElement>("[data-community]")!;
-          link.href = "/package/" + encodeURIComponent(community);
+          link.href = detailUrl("package", community);
           link.textContent = community + "@" + version;
           link.hidden = false;
         }

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { linkAttributes } from "../domain/links";
 import Readme from "../components/Readme";
 import { createCache } from "./cache";
 
@@ -43,7 +44,9 @@ export function renderReadme(
         createElement(
           "a",
           {
-            href: "https://www.npmjs.com/package/" + name + "?activeTab=readme",
+            ...linkAttributes(
+              "https://www.npmjs.com/package/" + name + "?activeTab=readme",
+            ),
           },
           "Read the full README on npm",
         ),

@@ -15,9 +15,7 @@ test("immediate Enter beats the timer and the package wins a name collision", as
   const input = page.getByRole("searchbox");
   await input.fill(q);
   await input.press("Enter");
-  await expect(page).toHaveURL(
-    new RegExp("/package/" + q + "\\?period=last-month"),
-  );
+  await expect(page).toHaveURL(new RegExp("/package/" + q + "$"));
   expect(suggestions).toBe(0);
 });
 
@@ -175,7 +173,7 @@ test("submit during pending suggestions and recover from independent upstream fa
   });
   expect(failure.headers().location).toContain("lookup=unavailable");
   const one = await request.get("/search/resolve?q=x", { maxRedirects: 0 });
-  expect(one.headers().location).toContain("/package/x?period=last-month");
+  expect(one.headers().location).toContain("/package/x");
 });
 
 test("a package omitted by keyword search appears in both views from one HEAD lookup", async ({
@@ -191,7 +189,7 @@ test("a package omitted by keyword search appears in both views from one HEAD lo
   await popup.getByRole("link", { name: "All results" }).click();
   await expect(
     page.getByRole("link", { name: q + " Exact package" }),
-  ).toHaveAttribute("href", "/package/" + q + "?period=last-month");
+  ).toHaveAttribute("href", "/package/" + q);
   const counts = await (
     await request.get("http://127.0.0.1:4391/requests")
   ).json();
@@ -245,7 +243,7 @@ test("tap the verified user directly from the mobile header", async ({
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("searchbox").fill("demo");
     await dialog.getByRole("link", { name: "@demo User" }).tap();
-    await expect(page).toHaveURL(/\/user\/demo\?period=last-month$/);
+    await expect(page).toHaveURL(/\/user\/demo$/);
   } finally {
     await context.close();
   }

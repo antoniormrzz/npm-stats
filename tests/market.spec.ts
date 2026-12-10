@@ -46,7 +46,7 @@ test("trusted publisher, bounded dependency flow and persistent accessible list"
   await expect(peers.getByRole("link")).toHaveCount(9);
   await expect(
     peers.getByRole("link", { name: /@demo\/tool/ }),
-  ).toHaveAttribute("href", /%40demo%2Ftool/);
+  ).toHaveAttribute("href", /\/package\/@demo\/tool/);
   await expect(peers.getByText(/optional/)).toBeVisible();
   await peers
     .getByRole("button", { name: "11 more peer dependencies" })
@@ -251,7 +251,7 @@ test("full 21-node dependency canvas moves nodes and edges, pans, zooms, fits an
   await drag(center.x + center.width / 2, center.y + center.height / 2, 24, 20);
   await expect.poll(position).not.toBe(start);
   await expect(edge).not.toHaveAttribute("d", originalPath!);
-  await expect(page).toHaveURL(/antfu%2Feslint-config/i);
+  await expect(page).toHaveURL(/\/package\/@antfu\/eslint-config/i);
   const beforePan = await viewport.getAttribute("style");
   const bounds = await pane.boundingBox();
   if (!bounds) throw Error("Missing canvas");
@@ -330,5 +330,5 @@ test("full 21-node dependency canvas moves nodes and edges, pans, zooms, fits an
     await graph.getByRole("button", { name: "Fit graph" }).click();
   }
   await link.click();
-  await expect(page).toHaveURL(/\/package\/%40antfu%2Finstall-pkg/i);
+  await expect(page).toHaveURL(/\/package\/@antfu\/install-pkg/i);
 });

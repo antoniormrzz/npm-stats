@@ -10,7 +10,7 @@ test("README navigation preserves its destination with JavaScript disabled", asy
   const badge = readme.getByRole("link", { name: "Tool dependencies" });
   await expect(badge).toHaveAttribute(
     "href",
-    "/package/%40demo%2Ftool?period=last-month#dependencies",
+    "/package/@demo/tool#dependencies",
   );
   await expect(badge.getByAltText("Tool dependencies")).toBeVisible();
   await expect(
@@ -30,7 +30,7 @@ test("README navigation preserves its destination with JavaScript disabled", asy
   await expect(react.locator("strong")).toHaveText("React");
   await react.focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL("/package/react?period=last-month#readme");
+  await expect(page).toHaveURL("/package/react#readme");
 });
 
 test("repository navigation opens a separate tab with a keyboard on desktop and mobile", async ({

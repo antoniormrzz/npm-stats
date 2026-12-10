@@ -22,7 +22,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
         (import.meta.env.PROD
           ? "; connect-src 'self' " +
             api.origin +
-            " https://data.jsdelivr.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com"
+            " https://data.jsdelivr.com https://cloudflareinsights.com"
           : ""),
     );
     return result;

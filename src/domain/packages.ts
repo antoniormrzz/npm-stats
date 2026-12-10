@@ -34,10 +34,31 @@ export function nameFromPath(path: string, kind: Kind) {
     return "";
   }
 }
-export function detailUrl(kind: Kind, name: string, period: Period, page = 1) {
-  const query = new URLSearchParams({ period });
+export function packagePath(name: string) {
+  return name.startsWith("@")
+    ? "@" + name.slice(1).split("/").map(encodeURIComponent).join("/")
+    : encodeURIComponent(name);
+}
+export function detailUrl(
+  kind: Kind,
+  name: string,
+  period: Period = "last-month",
+  page = 1,
+  extra?: Record<string, string | undefined>,
+) {
+  const query = new URLSearchParams();
+  if (period !== "last-month") query.set("period", period);
   if (page > 1) query.set("page", String(page));
-  return "/" + kind + "/" + encodeURIComponent(name) + "?" + query;
+  if (extra)
+    for (const [key, value] of Object.entries(extra))
+      if (value) query.set(key, value);
+  const path =
+    "/" +
+    kind +
+    "/" +
+    (kind === "package" ? packagePath(name) : encodeURIComponent(name));
+  const search = query.toString();
+  return search ? path + "?" + search : path;
 }
 export function pageOf(value: string | null) {
   if (value === null) return 1;

@@ -21,16 +21,17 @@ import { bundledTypes } from "../src/domain/type-files.ts";
 
 test("npm aliases preserve periods, scope and version without redirecting their own targets", () => {
   for (const [path, target] of [
-    ["/~sindresorhus", "/user/sindresorhus?period=last-month"],
+    ["/~sindresorhus", "/user/sindresorhus"],
+    ["/package/%40demo%2Ftool", "/package/@demo/tool"],
     [
       "/package/@demo/tool/v/1.2.0?period=last-year",
-      "/package/%40demo%2Ftool?period=last-year&depVersion=1.2.0#dependencies",
+      "/package/@demo/tool?period=last-year&depVersion=1.2.0#dependencies",
     ],
     [
       "/package/@demo/tool?activeTab=readme",
-      "/package/%40demo%2Ftool?period=last-month#readme",
+      "/package/@demo/tool#readme",
     ],
-    ["/package/demo?activeTab=versions", "/package/demo?period=last-month"],
+    ["/package/demo?activeTab=versions", "/package/demo"],
   ]) {
     assert.equal(npmAlias(new URL(path, "https://example.org")), target);
     assert.equal(npmAlias(new URL(target, "https://example.org")), undefined);

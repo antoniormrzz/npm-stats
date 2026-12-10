@@ -140,10 +140,13 @@ export default function PackageMarket({
           <a
             key={key}
             aria-current={key === period ? "page" : undefined}
-            href={
-              detailUrl("package", name, key as Period) +
-              (cdn ? "&source=jsdelivr" : "")
-            }
+            href={detailUrl(
+              "package",
+              name,
+              key as Period,
+              1,
+              cdn ? { source: "jsdelivr" } : undefined,
+            )}
           >
             {label}
           </a>

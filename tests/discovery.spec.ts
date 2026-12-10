@@ -7,14 +7,15 @@ test("npm aliases resolve once and keyword search paginates without JavaScript",
   baseURL,
 }) => {
   for (const [path, target] of [
-    ["/~sort-example", "/user/sort-example?period=last-month"],
+    ["/~sort-example", "/user/sort-example"],
+    ["/package/%40demo%2Ftool", "/package/@demo/tool"],
     [
       "/package/@demo/tool?activeTab=readme",
-      "/package/%40demo%2Ftool?period=last-month#readme",
+      "/package/@demo/tool#readme",
     ],
     [
       "/package/history-tool/v/1.0.0",
-      "/package/history-tool?period=last-month&depVersion=1.0.0#dependencies",
+      "/package/history-tool?depVersion=1.0.0#dependencies",
     ],
   ]) {
     const r = await request.get(path, { maxRedirects: 0 });
@@ -136,7 +137,7 @@ test("shared type checks, accessible license and pinned release changes", async 
   await expect(page.locator(".cli-command")).toHaveCount(0);
   await expect(page.locator("package-types a")).toHaveAttribute(
     "href",
-    "/package/%40types%2Fcommunity-demo",
+    "/package/@types/community-demo",
   );
 });
 test("oversized and unavailable type indexes remain unknown and back off across readers", async ({
@@ -333,7 +334,7 @@ test("the active maintainer tooltip paints over the resource icons", async ({
   const topmost = await tip.evaluate((label) => {
     label.style.pointerEvents = "auto";
     const rect = label.getBoundingClientRect();
-    for (const icon of document.querySelectorAll(".resource-links i")) {
+    for (const icon of document.querySelectorAll(".resource-links a")) {
       const bounds = icon.getBoundingClientRect();
       const left = Math.max(bounds.left, rect.left),
         right = Math.min(bounds.right, rect.right);

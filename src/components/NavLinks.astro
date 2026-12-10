@@ -1,6 +1,10 @@
 ---
 import { linkAttributes } from "../domain/links";
-import { InformationCircleIcon, HeartIcon } from "@heroicons/react/20/solid";
+import {
+  ArrowsRightLeftIcon,
+  InformationCircleIcon,
+  HeartIcon,
+} from "@heroicons/react/20/solid";
 interface Props {
   mobile?: boolean;
 }
@@ -14,6 +18,16 @@ const links = [
 ];
 ---
 
+<a
+  class={mobile ? undefined : "nav-icon"}
+  href="/compare"
+  aria-label="Compare"
+  title="Compare packages"
+  aria-current={path === "/compare" ? "page" : undefined}
+>
+  <ArrowsRightLeftIcon aria-hidden="true" />
+  {mobile && <span>Compare</span>}
+</a>
 <a
   class={mobile ? undefined : "nav-icon"}
   {...linkAttributes("https://github.com/antoniormrzz/npm-stats")}

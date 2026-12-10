@@ -1,0 +1,55 @@
+---
+import { linkAttributes } from "../domain/links";
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout
+  title="Privacy | npmstats"
+  description="How npmstats handles analytics and third-party data requests in your browser."
+>
+  <div class="panel article">
+    <h1>Privacy</h1>
+    <p>
+      npmstats does not require an account and does not collect or store
+      personal profiles on its servers. All package and maintainer pages are
+      public statistics views built from the public npm registry.
+    </p>
+    <h2>Third-party requests in your browser</h2>
+    <p>
+      To keep charts interactive and package documentation accurate, your
+      browser may request data directly from a few external services:
+    </p>
+    <ul>
+      <li>
+        <strong>npm and jsDelivr:</strong> Chart history is fetched from npm
+        (and from jsDelivr when you switch to CDN download statistics).
+      </li>
+      <li>
+        <strong>DiceBear avatars:</strong> Maintainer portraits are generated
+        from public npm handles using{" "}
+        <a {...linkAttributes("https://www.dicebear.com/styles/thumbs/")}>
+          Thumbs by DiceBear
+        </a>
+        .
+      </li>
+      <li>
+        <strong>Images inside package READMEs:</strong> Package READMEs often
+        include badges, screenshots, and diagrams hosted by their maintainers
+        (for example on GitHub or Shields.io). Your browser loads those images
+        directly from their hosts with <code>referrerpolicy="no-referrer"</code>
+        so the page URL you are viewing is not shared.
+      </li>
+    </ul>
+    <h2>Analytics</h2>
+    <p>
+      npmstats uses cookie-free Cloudflare Web Analytics to understand overall
+      traffic and page performance without setting tracking cookies or tracking
+      visitors across sites.
+    </p>
+    <h2>Questions</h2>
+    <p>
+      If you have questions about privacy on npmstats, you can reach me at{" "}
+      <a href="mailto:sepehralizade@live.com">my email</a>.
+    </p>
+  </div>
+</Layout>

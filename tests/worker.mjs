@@ -57,7 +57,6 @@ try {
       binding: config.assets.binding,
     },
     bindings: {
-      GOOGLE_ANALYTICS_ID: "G-WORKERTEST",
       NPMSTATS_REGISTRY: api,
       NPMSTATS_DOWNLOADS: api,
       NPMSTATS_FILE_INDEX: api + "/file-index",
@@ -104,7 +103,11 @@ try {
     home.headers.get("content-security-policy"),
     /script-src [^;,]*'sha256-/,
   );
-  assert.match(html, /googletagmanager\.com\/gtag\/js\?id=G-WORKERTEST/);
+  assert.doesNotMatch(html, /googletagmanager\.com/);
+  assert.match(
+    home.headers.get("content-security-policy"),
+    /connect-src [^;,]*https:\/\/cloudflareinsights\.com/,
+  );
   const beforePost = reads.length;
   const post = await fetchPage("/package/history-tool", { method: "POST" });
   assert.equal(post.status, 405);
@@ -160,11 +163,22 @@ try {
   });
   assert.match(ga.headers.get("server-timing") ?? "", /edge-cache/);
   await ga.arrayBuffer();
-  const privatePage = await fetchPage(path, {
-    headers: { Cookie: "session=test" },
+  const cookiePage = await fetchPage(path, {
+    headers: { Cookie: "session=test", "Cache-Control": "no-cache" },
   });
-  assert.equal(privatePage.headers.get("cache-control"), "no-store");
-  await privatePage.arrayBuffer();
+  assert.match(cookiePage.headers.get("server-timing") ?? "", /edge-cache/);
+  await cookiePage.arrayBuffer();
+  const authPage = await fetchPage(path, {
+    headers: { Authorization: "Bearer test" },
+  });
+  assert.equal(authPage.headers.get("cache-control"), "no-store");
+  await authPage.arrayBuffer();
+  await hit("/api/search?q=collision-worker");
+  const compareImg = await get("/share/compare.png?a=react&b=vue&mode=growth");
+  assert.equal(compareImg.headers.get("content-type"), "image/png");
+  assert.match(compareImg.headers.get("cache-control") ?? "", /s-maxage=[1-9]/);
+  await compareImg.arrayBuffer();
+  await hit("/share/compare.png?b=vue&a=react&mode=growth");
   const historical = "/package/history-tool?period=last-month&depVersion=1.0.0";
   const dated = await (await get(historical)).text();
   assert(dated.includes("Monthly") && dated.includes("original"));
@@ -308,12 +322,12 @@ try {
     },
   });
   worker = new Miniflare(limitedOptions);
-  const privateRead = { headers: { Cookie: "preferences=test" } };
+  const uncachedRead = { headers: { Authorization: "Bearer test" } };
   await (await get("/about")).text();
   await hit("/about");
-  await (await get("/about", privateRead)).text();
+  await (await get("/about", uncachedRead)).text();
   const beforeLimit = reads.length;
-  const overLimit = await fetchPage("/api/search?q=history", privateRead);
+  const overLimit = await fetchPage("/api/search?q=history", uncachedRead);
   assert.equal(overLimit.status, 429);
   assert.equal(overLimit.headers.get("cache-control"), "no-store");
   assert.equal(overLimit.headers.get("retry-after"), "60");
