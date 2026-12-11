@@ -14,12 +14,12 @@ test("share images use a branded invitation when download data is missing", asyn
     expect(image.status(), path).toBe(200);
     const png = sharp(await image.body());
     expect(await png.metadata()).toMatchObject({
-      width: 1200,
-      height: 630,
+      width: 960,
+      height: 504,
       format: "png",
     });
     const pixels = await png
-      .extract({ left: 600, top: 251, width: 600, height: 262 })
+      .extract({ left: 480, top: 201, width: 480, height: 210 })
       .removeAlpha()
       .raw()
       .toBuffer();
@@ -29,7 +29,7 @@ test("share images use a branded invitation when download data is missing", asyn
       if (pixels[i] === 189 && pixels[i + 1] === 202 && pixels[i + 2] === 221)
         logoPixels++;
     }
-    expect(logoPixels, path).toBeGreaterThan(1000);
+    expect(logoPixels, path).toBeGreaterThan(600);
   }
 });
 
@@ -84,11 +84,11 @@ test("social crawlers find period-specific images in the initial HTML", async ({
       const image = await request.get(imagePath);
       expect(image.status()).toBe(200);
       expect(image.headers()["content-type"]).toBe("image/png");
-      expect(image.headers()["cache-control"]).toContain("public");
+      expect(image.headers()["cache-control"]).toContain("s-maxage=86400");
       const bytes = await image.body();
       expect(await sharp(bytes).metadata()).toMatchObject({
-        width: 1200,
-        height: 630,
+        width: 960,
+        height: 504,
         format: "png",
       });
       expect((await (await request.get(imagePath)).body()).equals(bytes)).toBe(
@@ -122,9 +122,10 @@ test("social crawlers find period-specific images in the initial HTML", async ({
       "/share/compare.png?a=" + "a".repeat(200) + "&b=vue&mode=growth",
     );
     expect(compareImg.status()).toBe(200);
+    expect(compareImg.headers()["cache-control"]).toContain("s-maxage=604800");
     expect(await sharp(await compareImg.body()).metadata()).toMatchObject({
-      width: 1200,
-      height: 630,
+      width: 960,
+      height: 504,
       format: "png",
     });
   } finally {

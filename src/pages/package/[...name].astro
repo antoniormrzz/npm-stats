@@ -217,3 +217,14 @@ const packageJsonLd = data
     <Failure kind="Package" status={Astro.response.status ?? 502} />
   )}
 </Layout>
+
+<script>
+  const blocks = document.querySelectorAll<HTMLElement>(
+    '#readme pre code[class*="language-"]',
+  );
+  if (blocks.length) {
+    import("../../client/highlight").then(({ highlightCodeBlocks }) =>
+      highlightCodeBlocks(blocks),
+    );
+  }
+</script>

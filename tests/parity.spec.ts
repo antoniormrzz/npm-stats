@@ -17,6 +17,7 @@ test("large package documentation uses a literal preview and a link to the full 
 });
 
 test("built server, metadata, sitemap, caching and registry errors", async ({
+  page,
   request,
 }, info) => {
   const pkg = "cache-" + info.project.name;
@@ -31,12 +32,13 @@ test("built server, metadata, sitemap, caching and registry errors", async ({
       '"@type":"SoftwareSourceCode"',
       '"@type":"BreadcrumbList"',
       "language-js",
-      "token keyword",
       "raw.githubusercontent.com/demo/project/HEAD/media/demo.png",
       "npm install " + pkg,
     ])
       expect(html).toContain(part);
   }
+  await page.goto("/package/" + pkg);
+  await expect(page.locator("#readme code.language-js .token.keyword").first()).toBeVisible();
   const log = await (
     await request.get("http://127.0.0.1:4391/requests")
   ).json();

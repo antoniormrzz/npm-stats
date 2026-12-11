@@ -25,12 +25,8 @@ export function renderReadme(
     const previewLength = 32 * 1024;
     if (text.length <= previewLength) {
       try {
-        const highlight =
-          text.length <= 8192 && /\x60{3}|~{3}| {4}|\t|</.test(text)
-            ? (await import("rehype-prism-plus")).default
-            : undefined;
         return renderToStaticMarkup(
-          createElement(Readme, { name, text, repo, directory, highlight }),
+          createElement(Readme, { name, text, repo, directory }),
         );
       } catch {
         // Malformed publisher Markdown must not take down the package page.

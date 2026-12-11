@@ -145,11 +145,25 @@ export async function publicResponse(
   try {
     const { value: response, until } = await run();
     if (response.headers.has("Cache-Control")) return response;
-    const pinnedTypes = key && new URL(key.url).pathname === "/api/types";
-    const ttl = Math.min(
-      pinnedTypes ? 48 * 3600 : 300,
-      Math.floor((until - Date.now()) / 1000),
-    );
+    const pathname = key ? new URL(key.url).pathname : "";
+    const pinnedTypes = pathname === "/api/types";
+    const shareCompare = pathname === "/share/compare.png";
+    const shareCard =
+      pathname === "/share/package.png" || pathname === "/share/user.png";
+    const ttl = shareCompare
+      ? 7 * 86400
+      : shareCard
+        ? 86400
+        : Math.min(
+            pinnedTypes ? 48 * 3600 : 300,
+            Math.floor((until - Date.now()) / 1000),
+          );
+    const browserMaxAge =
+      shareCompare || shareCard
+        ? Math.min(ttl, 3600)
+        : pinnedTypes
+          ? Math.min(ttl, 300)
+          : 0;
     const allowed =
       key &&
       response.status === 200 &&
@@ -159,10 +173,7 @@ export async function publicResponse(
     response.headers.set(
       "Cache-Control",
       allowed
-        ? "public, max-age=" +
-            (pinnedTypes ? Math.min(ttl, 300) : 0) +
-            ", s-maxage=" +
-            ttl
+        ? "public, max-age=" + browserMaxAge + ", s-maxage=" + ttl
         : "no-store",
     );
     if (edge && key && allowed && request.method === "GET") {

@@ -211,17 +211,17 @@ try {
         );
       const image = sharp(bytes);
       const { width, height, format } = await image.metadata();
-      assert.deepEqual([width, height, format], [1200, 630, "png"]);
+      assert.deepEqual([width, height, format], [960, 504, "png"]);
       // The title band only contains text against a dark background.
       const title = await image
-        .extract({ left: 64, top: 135, width: 1050, height: 95 })
+        .extract({ left: 51, top: 108, width: 840, height: 76 })
         .removeAlpha()
         .raw()
         .toBuffer();
       let ink = 0;
       for (let i = 0; i < title.length; i += 3)
         if (title[i] > 175 && title[i + 1] > 175 && title[i + 2] > 175) ink++;
-      assert(ink > 500, kind + " title should have visible glyphs");
+      assert(ink > 320, kind + " title should have visible glyphs");
       images.push(bytes);
       await hit(path);
     }
