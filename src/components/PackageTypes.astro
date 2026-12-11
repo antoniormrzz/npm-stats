@@ -11,14 +11,16 @@ const declared = declaresTypes(manifest);
 ---
 
 <package-types
-  data-url={"/api/types?" + new URLSearchParams({ name, version })}
-  data-declared={declared ? "1" : undefined}
+  data-support={declared ? "Bundled types" : undefined}
+  data-url={
+    declared ? undefined : "/api/types?" + new URLSearchParams({ name, version })
+  }
 >
   <BadgeTip id="types-evidence" label="TS · TypeScript support" tone="ts-badge">
     <span slot="mark">TS</span>
     <strong>TypeScript support</strong>
     <span data-evidence>
-      {declared ? "Types declared (unconfirmed)" : "Types unconfirmed"}
+      {declared ? "Declares bundled types" : "Types unconfirmed"}
     </span>
     <a slot="action" data-community hidden></a>
   </BadgeTip>
@@ -27,18 +29,16 @@ const declared = declaresTypes(manifest);
   import { detailUrl } from "../domain/packages";
   class PackageTypes extends HTMLElement {
     async connectedCallback() {
+      const url = this.dataset.url;
+      if (!url) return;
       try {
-        const response = await fetch(this.dataset.url!);
+        const response = await fetch(url);
         if (!response.ok) return;
         const { label, community, version } = await response.json();
         if (!this.isConnected) return;
         this.dataset.support = label;
         this.querySelector("[data-evidence]")!.textContent =
-          label === "Unknown"
-            ? this.dataset.declared
-              ? "Types declared (unconfirmed)"
-              : "Types unconfirmed"
-            : label;
+          label === "Unknown" ? "Types unconfirmed" : label;
         if (community) {
           const link =
             this.querySelector<HTMLAnchorElement>("[data-community]")!;

@@ -912,9 +912,11 @@ td {
 .release-dates time {
   margin-right: 0.7em;
 }
-.license-green,
-package-types[data-support="Bundled types"] .ts-badge {
+.license-green {
   color: #92cba3;
+}
+package-types[data-support="Bundled types"] .ts-badge {
+  color: #5b9ee8;
 }
 .license-teal,
 package-types[data-support="Community types"] .ts-badge {

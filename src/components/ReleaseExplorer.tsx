@@ -58,14 +58,20 @@ export default function ReleaseExplorer({
     const ctrl = new AbortController();
     fetch(api, { signal: ctrl.signal })
       .then((r) => {
+        if (r.status === 429) throw Error("rate-limited");
         if (!r.ok) throw Error();
         return r.json();
       })
       .then((data) => {
         if (!ctrl.signal.aborted) setCatalog(data);
       })
-      .catch(() => {
-        if (!ctrl.signal.aborted) setIssue("Release history unavailable");
+      .catch((error) => {
+        if (!ctrl.signal.aborted)
+          setIssue(
+            error instanceof Error && error.message === "rate-limited"
+              ? "Too many requests — wait a moment and retry."
+              : "Release history unavailable",
+          );
       });
     return () => ctrl.abort();
   }, [api, catalog, count, attempt]);
@@ -123,6 +129,7 @@ export default function ReleaseExplorer({
                 new URLSearchParams({ version, pre: pre ? "1" : "0" }),
               { signal: ctrl.signal },
             );
+            if (r.status === 429) throw Error("rate-limited");
             if (!r.ok) throw Error();
             next = await r.json();
           }
@@ -131,8 +138,13 @@ export default function ReleaseExplorer({
           if (memo.current.size > 60)
             memo.current.delete(memo.current.keys().next().value!);
           setGraph(next);
-        } catch {
-          if (!ctrl.signal.aborted) setIssue("Version unavailable");
+        } catch (error) {
+          if (!ctrl.signal.aborted)
+            setIssue(
+              error instanceof Error && error.message === "rate-limited"
+                ? "Too many requests — wait a moment and retry."
+                : "Version unavailable",
+            );
         } finally {
           if (!ctrl.signal.aborted) setBusy(false);
         }

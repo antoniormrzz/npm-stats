@@ -76,7 +76,7 @@ const { id, value = "" } = Astro.props;
         a.href = href;
         return a;
       }
-      function show(q: string, result: Suggestions) {
+      function show(q: string, result: Suggestions, message?: string) {
         const links = result.packages.map((name) =>
           link(name, detailUrl("package", name, "last-month")),
         );
@@ -100,14 +100,16 @@ const { id, value = "" } = Astro.props;
           row.append(a);
           list.append(row);
         }
-        const summary = result.partial
-          ? "Some suggestions are unavailable."
-          : links.length
-            ? links.length +
-              (links.length === 1 ? " suggestion." : " suggestions.")
-            : "No matches.";
+        const summary = message
+          ? message
+          : result.partial
+            ? "Some suggestions are unavailable."
+            : links.length
+              ? links.length +
+                (links.length === 1 ? " suggestion." : " suggestions.")
+              : "No matches.";
         if (links.length) popup.append(list);
-        if (result.partial || !links.length) {
+        if (message || result.partial || !links.length) {
           const note = document.createElement("p");
           note.textContent = summary;
           popup.append(note);
@@ -135,6 +137,15 @@ const { id, value = "" } = Astro.props;
               "/api/search?" + new URLSearchParams({ q }),
               { signal: pending.signal },
             );
+            if (response.status === 429) {
+              if (sequence === current)
+                show(
+                  q,
+                  { user: null, packages: [], partial: true },
+                  "Too many requests — wait a moment and try again.",
+                );
+              return;
+            }
             if (!response.ok) throw Error("Search unavailable");
             const result: Suggestions = await response.json();
             if (sequence === current) show(q, result);

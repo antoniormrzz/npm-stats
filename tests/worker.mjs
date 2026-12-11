@@ -317,11 +317,15 @@ try {
     ratelimits: {
       DYNAMIC_REQUESTS: {
         namespace_id: "1002",
-        simple: { limit: 2, period: 60 },
+        simple: { limit: 3, period: 60 },
       },
       COMPARE_REQUESTS: {
         namespace_id: "1004",
         simple: { limit: 1, period: 10 },
+      },
+      SHARE_REQUESTS: {
+        namespace_id: "1006",
+        simple: { limit: 1, period: 60 },
       },
     },
   });
@@ -334,6 +338,14 @@ try {
   assert.equal(compareLimited.status, 429);
   assert.equal(compareLimited.headers.get("retry-after"), "10");
   assert.equal(compareLimited.headers.get("cache-control"), "no-store");
+  await (await get("/share/package.png?name=react", uncachedRead)).arrayBuffer();
+  const shareLimited = await fetchPage(
+    "/share/package.png?name=vue",
+    uncachedRead,
+  );
+  assert.equal(shareLimited.status, 429);
+  assert.equal(shareLimited.headers.get("retry-after"), "60");
+  assert.equal(shareLimited.headers.get("cache-control"), "no-store");
   const beforeLimit = reads.length;
   const overLimit = await fetchPage("/api/search?q=history", uncachedRead);
   assert.equal(overLimit.status, 429);

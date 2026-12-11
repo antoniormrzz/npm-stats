@@ -147,7 +147,7 @@ export async function publicResponse(
     if (response.headers.has("Cache-Control")) return response;
     const pinnedTypes = key && new URL(key.url).pathname === "/api/types";
     const ttl = Math.min(
-      pinnedTypes ? 86400 : 300,
+      pinnedTypes ? 48 * 3600 : 300,
       Math.floor((until - Date.now()) / 1000),
     );
     const allowed =

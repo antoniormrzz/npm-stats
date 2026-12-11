@@ -291,3 +291,33 @@ test("submitting new keywords opens the full results page at the top", async ({ 
   await expect(page).toHaveURL(/\/search\?q=new\+keywords$/);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
+
+test("rate-limited search and release API responses show clear retry messages", async ({
+  page,
+}) => {
+  await page.route("**/api/search?*", (route) =>
+    route.fulfill({
+      status: 429,
+      headers: { "Retry-After": "60" },
+      body: "Too many requests",
+    }),
+  );
+  await page.goto("/");
+  await page.getByRole("searchbox").fill("react");
+  await expect(page.locator("main .search-popup")).toContainText(
+    "Too many requests — wait a moment and try again.",
+  );
+
+  await page.route("**/api/releases?*", (route) =>
+    route.fulfill({
+      status: 429,
+      headers: { "Retry-After": "60" },
+      body: "Too many requests",
+    }),
+  );
+  await page.goto("/package/react");
+  await page.locator("#dependencies").scrollIntoViewIfNeeded();
+  await expect(page.locator(".release-strip")).toContainText(
+    "Too many requests — wait a moment and retry.",
+  );
+});

@@ -15,6 +15,11 @@
       "name": "COMPARE_REQUESTS",
       "namespace_id": "1003",
       "simple": { "limit": 6, "period": 10 }
+    },
+    {
+      "name": "SHARE_REQUESTS",
+      "namespace_id": "1005",
+      "simple": { "limit": 10, "period": 60 }
     }
   ],
   "observability": {

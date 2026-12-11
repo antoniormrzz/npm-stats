@@ -1,17 +1,21 @@
 import { createCache } from "./cache.ts";
 import { boundedText } from "./response-body.ts";
 import { Missing, registryResponse } from "./npm.ts";
-import { communityName, type TypeManifest } from "../domain/type-evidence.ts";
+import {
+  communityName,
+  declaresTypes,
+  type TypeManifest,
+} from "../domain/type-evidence.ts";
 type Evidence = { label: string; community?: string; version?: string };
 const cached = createCache<Evidence>({
   ttl: (v) =>
     v.label === "Unknown"
       ? 60_000
       : v.label === "No declarations found"
-        ? 5 * 60_000
+        ? 6 * 3_600_000
         : v.community
-          ? 2 * 3_600_000
-          : 24 * 3_600_000,
+          ? 24 * 3_600_000
+          : 48 * 3_600_000,
   staleFor: 0,
 });
 async function limitedJson(url: string, limit: number) {
@@ -49,6 +53,8 @@ export async function verifyTypes(
         (manifest?.name !== name || manifest?.version !== version)
       )
         return { label: "Unknown" };
+      if (manifest && declaresTypes(manifest))
+        return { label: "Bundled types" };
       const origin = process.env.NPMSTATS_FILE_INDEX || "https://unpkg.com";
       const pkg = name.split("/").map(encodeURIComponent).join("/");
       let label = "Unknown";

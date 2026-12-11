@@ -69,7 +69,7 @@ test("shared type checks, accessible license and pinned release changes", async 
   );
   await expect(page.locator(".ts-badge")).toHaveCSS(
     "color",
-    "rgb(146, 203, 163)",
+    "rgb(91, 158, 232)",
   );
   await page.getByLabel("License: Apache-2.0").click();
   await expect(page.getByRole("tooltip")).toContainText(
@@ -166,14 +166,23 @@ test("oversized and unavailable type indexes remain unknown and back off across 
     "border-top-style",
     "dashed",
   );
+  let declaredApiCalls = 0;
+  page.on("request", (req) => {
+    if (new URL(req.url()).pathname === "/api/types") declaredApiCalls++;
+  });
   await page.goto("/package/declared-unconfirmed");
   await expect(page.locator("package-types [data-evidence]")).toHaveText(
-    "Types declared (unconfirmed)",
+    "Declares bundled types",
   );
   await expect(page.locator(".ts-badge")).toHaveCSS(
-    "border-top-style",
-    "dashed",
+    "color",
+    "rgb(91, 158, 232)",
   );
+  expect(declaredApiCalls).toBe(0);
+  const afterDeclared = await (
+    await request.get("http://127.0.0.1:4391/requests")
+  ).json();
+  expect(afterDeclared["/file-index/declared-unconfirmed@1.0.0/?meta"]).toBeUndefined();
 });
 
 test("oversized release archives support older exact versions and reuse predecessor reads", async ({

@@ -68,6 +68,7 @@ export default function ReleaseComparison({
   const [result, setResult] = useState<{
     key: string;
     diff?: ReleaseGraph["diff"];
+    rateLimited?: boolean;
   }>();
   const key = JSON.stringify(pair);
   const versions = useMemo(
@@ -116,6 +117,10 @@ export default function ReleaseComparison({
       { signal: ctrl.signal },
     )
       .then(async (r) => {
+        if (r.status === 429) {
+          if (!ctrl.signal.aborted) setResult({ key, rateLimited: true });
+          return;
+        }
         if (!r.ok) throw Error();
         const diff: ReleaseGraph["diff"] = await r.json();
         if (!ctrl.signal.aborted) setResult({ key, diff });
@@ -214,7 +219,9 @@ export default function ReleaseComparison({
                 ? "Release history unavailable"
                 : "Loading releases…"
               : !diff
-                ? "Release data unavailable"
+                ? result?.rateLimited
+                  ? "Too many requests — wait a moment and try again."
+                  : "Release data unavailable"
                 : !diff.total
                   ? "Identical requirements"
                   : diff.total + (diff.total === 1 ? " change" : " changes"))}
