@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+import { blogPosts } from "virtual:blog-manifest";
 import { popularPackages } from "../data/npmrank";
 import { popularUsers } from "../data/npmusers";
 import { detailUrl, validName } from "../domain/packages";
@@ -18,25 +19,42 @@ const popularComparisons = [
 
 export const prerender = true;
 export const GET: APIRoute = ({ site }) => {
-  const paths = new Set(["/", "/compare", "/about", "/privacy"]);
+  const entries = new Map<string, string | undefined>();
+  for (const staticPath of ["/", "/compare", "/about", "/privacy"]) {
+    entries.set(staticPath, undefined);
+  }
+  if (blogPosts.length > 0) {
+    const newest = blogPosts[0]?.updatedDate ?? blogPosts[0]?.pubDate;
+    entries.set("/blog", newest?.slice(0, 10));
+    for (const post of blogPosts) {
+      entries.set(
+        "/blog/" + post.slug,
+        (post.updatedDate ?? post.pubDate).slice(0, 10),
+      );
+    }
+  }
   for (const group of popularComparisons) {
     const params = new URLSearchParams();
     group.forEach((name, i) => params.set(["a", "b", "c", "d", "e"][i], name));
-    paths.add("/compare?" + params.toString());
+    entries.set("/compare?" + params.toString(), undefined);
   }
   for (const name of popularPackages)
     if (validName(name, "package"))
-      paths.add(detailUrl("package", name, "last-month"));
+      entries.set(detailUrl("package", name, "last-month"), undefined);
   for (const name of [...popularUsers, "antoniormrzz"])
     if (validName(name, "user"))
-      paths.add(detailUrl("user", name, "last-month"));
+      entries.set(detailUrl("user", name, "last-month"), undefined);
 
-  const urls = [...paths].map(
-    (path) =>
+  const urls = [...entries.entries()].map(([path, lastmod]) => {
+    const loc = new URL(path, site).href.replaceAll("&", "&amp;");
+    return (
       "<url><loc>" +
-      new URL(path, site).href.replaceAll("&", "&amp;") +
-      "</loc></url>",
-  );
+      loc +
+      "</loc>" +
+      (lastmod ? "<lastmod>" + lastmod + "</lastmod>" : "") +
+      "</url>"
+    );
+  });
   return new Response(
     '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
       urls.join("") +

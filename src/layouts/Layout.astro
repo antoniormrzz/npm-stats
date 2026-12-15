@@ -6,6 +6,7 @@ import { linkAttributes, newTabDescriptionId } from "../domain/links";
 import NavLinks from "../components/NavLinks.astro";
 import ShareMeta, { type ShareDetails } from "../components/ShareMeta.astro";
 import RegistrySearch from "../components/RegistrySearch.astro";
+import { blogPosts } from "virtual:blog-manifest";
 import {
   MagnifyingGlassIcon,
   Bars3Icon,
@@ -102,6 +103,7 @@ const {
           <a href="/user/antoniormrzz">Antonio Ramirez</a>
         </span>
         <nav class="footer-apps" aria-label="Site information">
+          {blogPosts.length > 0 && <a href="/blog">Blog</a>}
           <a
             {...linkAttributes("https://marketplace.visualstudio.com/items?itemName=antoniormrzz.npmstats")}
           >

@@ -1,0 +1,179 @@
+---
+import { getCollection, render } from "astro:content";
+import Layout from "../../layouts/Layout.astro";
+import { blogCompareUrl, estimateReadingMinutes } from "../../domain/blog";
+import { detailUrl } from "../../domain/packages";
+import "../../styles/blog.css";
+import "../../styles/prism-blog.css";
+
+export const prerender = true;
+
+export async function getStaticPaths() {
+  const posts = await getCollection("blog", ({ data }) => !data.draft);
+  return posts.map((post) => ({
+    params: { slug: post.id.replace(/\.md$/, "") },
+    props: { post },
+  }));
+}
+
+const { post } = Astro.props;
+const slug = post.id.replace(/\.md$/, "");
+const { Content } = await render(post);
+const minutes = estimateReadingMinutes(post.body ?? "");
+const canonical = "/blog/" + slug;
+const publishedIso = post.data.pubDate.toISOString();
+const modifiedIso = post.data.updatedDate?.toISOString();
+const compareTargets = (
+  post.data.comparisonPackages?.length
+    ? post.data.comparisonPackages
+    : post.data.packages
+).slice(0, 5);
+const compareHref =
+  compareTargets.length >= 2
+    ? blogCompareUrl(compareTargets, { period: "last-year", growth: true })
+    : undefined;
+
+const jsonLd = JSON.stringify([
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: post.data.title,
+    description: post.data.description,
+    image: [
+      new URL(post.data.heroImage, Astro.site).href,
+      ...(post.data.ogImage ? [new URL(post.data.ogImage, Astro.site).href] : []),
+    ],
+    datePublished: publishedIso,
+    ...(modifiedIso ? { dateModified: modifiedIso } : {}),
+    author: {
+      "@type": "Person",
+      name: "Antonio Ramirez",
+      url: new URL("/user/antoniormrzz", Astro.site).href,
+    },
+    publisher: {
+      "@type": "Organization",
+      name: "npmstats",
+      url: Astro.site!.href,
+      logo: {
+        "@type": "ImageObject",
+        url: new URL("/mark.svg", Astro.site).href,
+      },
+    },
+    mainEntityOfPage: new URL(canonical, Astro.site).href,
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Home",
+        item: Astro.site!.href,
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Blog",
+        item: new URL("/blog", Astro.site).href,
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: post.data.title,
+        item: new URL(canonical, Astro.site).href,
+      },
+    ],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: post.data.title,
+    itemListOrder: "https://schema.org/ItemListOrderDescending",
+    numberOfItems: post.data.packages.length,
+    itemListElement: post.data.packages.map((pkg, idx) => ({
+      "@type": "ListItem",
+      position: idx + 1,
+      name: pkg,
+      url: new URL(detailUrl("package", pkg, "last-month"), Astro.site).href,
+    })),
+  },
+]).replaceAll("<", "\\u003c");
+---
+
+<Layout
+  title={post.data.title + " | npmstats"}
+  description={post.data.description}
+  canonical={canonical}
+  share={{
+    kind: "article",
+    // JPEG for social unfurlers that still reject WebP (older Teams, Outlook, some LinkedIn paths).
+    image: post.data.ogImage ?? post.data.heroImage,
+    alt: post.data.heroAlt,
+    publishedTime: publishedIso,
+    modifiedTime: modifiedIso,
+  }}
+>
+  <script type="application/ld+json" is:inline set:html={jsonLd} />
+  <article class="blog-article">
+    <nav class="blog-breadcrumbs" aria-label="Breadcrumb">
+      <a href="/">Home</a>
+      <span aria-hidden="true">/</span>
+      <a href="/blog">Blog</a>
+    </nav>
+
+    <header class="blog-header">
+      <h1>{post.data.title}</h1>
+      <div class="blog-meta">
+        <time datetime={publishedIso}>
+          Published {publishedIso.slice(0, 10)}
+        </time>
+        {modifiedIso && (
+          <>
+            <span aria-hidden="true">·</span>
+            <time datetime={modifiedIso}>
+              Updated {modifiedIso.slice(0, 10)}
+            </time>
+          </>
+        )}
+        <span aria-hidden="true">·</span>
+        <span>{minutes} min read</span>
+      </div>
+    </header>
+
+    <figure class="blog-hero-figure">
+      <img
+        src={post.data.heroImage}
+        alt={post.data.heroAlt}
+        width="1200"
+        height="630"
+        fetchpriority="high"
+        decoding="async"
+      />
+    </figure>
+
+    <div class="panel blog-prose">
+      <Content />
+    </div>
+
+    <aside class="panel blog-footer-box" aria-label="Explore covered packages">
+      <h2>Explore live stats for every package in this article</h2>
+      <p>
+        Inspect daily download charts, release timelines, and dependency graphs
+        on npmstats:
+      </p>
+      <ul class="blog-pills">
+        {post.data.packages.map((pkg) => (
+          <li>
+            <a href={detailUrl("package", pkg, "last-month")}>{pkg}</a>
+          </li>
+        ))}
+      </ul>
+      {compareHref && (
+        <a class="blog-compare-cta" href={compareHref}>
+          Open live growth comparison ({compareTargets.join(" vs ")}) →
+        </a>
+      )}
+    </aside>
+  </article>
+</Layout>

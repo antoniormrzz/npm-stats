@@ -47,3 +47,7 @@ next-env.d.ts
 /.wrangler/
 .dev.vars
 .dev.vars.*
+
+# local agent skills
+/.agents/
+/.agent/

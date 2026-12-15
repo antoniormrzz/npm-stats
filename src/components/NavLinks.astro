@@ -1,9 +1,11 @@
 ---
 import { linkAttributes } from "../domain/links";
+import { blogPosts } from "virtual:blog-manifest";
 import {
   ArrowsRightLeftIcon,
   InformationCircleIcon,
   HeartIcon,
+  NewspaperIcon,
 } from "@heroicons/react/20/solid";
 interface Props {
   mobile?: boolean;
@@ -11,6 +13,9 @@ interface Props {
 const { mobile = false } = Astro.props;
 const path = Astro.url.pathname.replace(/\/+$/, "") || "/";
 const links = [
+  ...(blogPosts.length > 0
+    ? [{ label: "Blog", href: "/blog", Icon: NewspaperIcon }]
+    : []),
   ...(path === "/" || path === "/about"
     ? [{ label: "Sponsor", href: "/sponsor", Icon: HeartIcon }]
     : []),
@@ -48,7 +53,7 @@ const links = [
 {links.map(({ label, href, Icon }) => (
   <a
     href={href}
-    aria-current={path === href ? "page" : undefined}
+    aria-current={path === href || (href === "/blog" && path.startsWith("/blog/")) ? "page" : undefined}
   >
     <Icon aria-hidden="true" />
     {label}

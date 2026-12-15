@@ -1,0 +1,76 @@
+/* Prism token colors for build-time highlighted blog code. Scoped so README styles never collide. */
+.blog-prose pre[class*="language-"],
+.blog-prose code[class*="language-"] {
+  color: #d4d4d4;
+  background: #141a23;
+  font-family: Menlo, Monaco, Consolas, "Andale Mono", "Ubuntu Mono", monospace;
+  text-align: left;
+  white-space: pre;
+  word-spacing: normal;
+  word-break: normal;
+  tab-size: 2;
+  hyphens: none;
+}
+.blog-prose pre[class*="language-"] code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+}
+.blog-prose .token.comment,
+.blog-prose .token.prolog,
+.blog-prose .token.doctype,
+.blog-prose .token.cdata {
+  color: #6a9955;
+}
+.blog-prose .token.punctuation,
+.blog-prose .token.operator,
+.blog-prose .token.entity {
+  color: #d4d4d4;
+}
+.blog-prose .token.property,
+.blog-prose .token.tag,
+.blog-prose .token.constant,
+.blog-prose .token.symbol {
+  color: #569cd6;
+}
+.blog-prose .token.boolean,
+.blog-prose .token.number,
+.blog-prose .token.unit,
+.blog-prose .token.inserted {
+  color: #b5cea8;
+}
+.blog-prose .token.selector,
+.blog-prose .token.attr-name,
+.blog-prose .token.builtin {
+  color: #9cdcfe;
+}
+.blog-prose .token.string,
+.blog-prose .token.char,
+.blog-prose .token.attr-value,
+.blog-prose .token.deleted {
+  color: #ce9178;
+}
+.blog-prose .token.keyword,
+.blog-prose .token.atrule,
+.blog-prose .token.important {
+  color: #569cd6;
+}
+.blog-prose .token.keyword.module,
+.blog-prose .token.keyword.control-flow {
+  color: #c586c0;
+}
+.blog-prose .token.function,
+.blog-prose .token.class-name,
+.blog-prose .token.maybe-class-name {
+  color: #dcdcaa;
+}
+.blog-prose .token.regex {
+  color: #d16969;
+}
+.blog-prose .token.bold {
+  font-weight: 700;
+}
+.blog-prose .token.italic {
+  font-style: italic;
+}

@@ -13,6 +13,14 @@ export type ShareDetails =
       period: Period;
       growth: boolean;
       summary: string;
+    }
+  | {
+      kind: "article";
+      image: string;
+      imageType?: string;
+      alt: string;
+      publishedTime: string;
+      modifiedTime?: string;
     };
 interface Props {
   share?: ShareDetails;
@@ -26,9 +34,23 @@ let ogTitle = pageTitle;
 let ogDescription = description;
 let ogUrl = canonical;
 let image: URL;
+let imageType = "image/png";
+let imageWidth = "1200";
+let imageHeight = "630";
 let alt = pageTitle;
 
-if (share && share.kind === "compare") {
+if (share && share.kind === "article") {
+  ogType = "article";
+  image = new URL(share.image, Astro.site);
+  imageType =
+    share.imageType ??
+    (/\.webp$/i.test(share.image)
+      ? "image/webp"
+      : /\.jpe?g$/i.test(share.image)
+        ? "image/jpeg"
+        : "image/png");
+  alt = share.alt;
+} else if (share && share.kind === "compare") {
   ogTitle = share.names.join(" vs ") + " · npm download comparison";
   ogDescription = share.summary;
   image = new URL("/share/compare.png", Astro.site);
@@ -37,6 +59,8 @@ if (share && share.kind === "compare") {
   if (share.period !== "last-month") params.set("period", share.period);
   if (share.growth) params.set("mode", "growth");
   image.search = params.toString();
+  imageWidth = "960";
+  imageHeight = "504";
   alt = ogTitle + ". " + share.summary;
 } else if (share) {
   const handle = share.kind === "user" ? "@" + share.name : share.name;
@@ -49,6 +73,8 @@ if (share && share.kind === "compare") {
     name: share.name,
     period: share.period,
   }).toString();
+  imageWidth = "960";
+  imageHeight = "504";
   alt = ogTitle + ". " + share.summary;
 } else {
   image = new URL("/og-default.png", Astro.site);
@@ -62,10 +88,16 @@ if (share && share.kind === "compare") {
 <meta property="og:title" content={ogTitle} />
 <meta property="og:description" content={ogDescription} />
 <meta property="og:image" content={image} />
-<meta property="og:image:type" content="image/png" />
-<meta property="og:image:width" content={share ? "960" : "1200"} />
-<meta property="og:image:height" content={share ? "504" : "630"} />
+<meta property="og:image:type" content={imageType} />
+<meta property="og:image:width" content={imageWidth} />
+<meta property="og:image:height" content={imageHeight} />
 <meta property="og:image:alt" content={alt} />
+{share?.kind === "article" && (
+  <meta property="article:published_time" content={share.publishedTime} />
+)}
+{share?.kind === "article" && share.modifiedTime && (
+  <meta property="article:modified_time" content={share.modifiedTime} />
+)}
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content={ogTitle} />
 <meta name="twitter:description" content={ogDescription} />

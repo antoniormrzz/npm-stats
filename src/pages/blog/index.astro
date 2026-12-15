@@ -1,0 +1,81 @@
+---
+import { getCollection } from "astro:content";
+import Layout from "../../layouts/Layout.astro";
+import { estimateReadingMinutes } from "../../domain/blog";
+import { detailUrl } from "../../domain/packages";
+import "../../styles/blog.css";
+
+export const prerender = true;
+
+const entries = (await getCollection("blog", ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+);
+---
+
+<Layout
+  title="Blog · npm package comparisons and download trends | npmstats"
+  description="Data-driven guides and npm download growth comparisons across JavaScript and TypeScript ecosystems."
+  canonical="/blog"
+  noindex={entries.length === 0}
+>
+  <div class="blog-index">
+    <header class="blog-header">
+      <h1>Blog</h1>
+      <p>
+        Data-backed package guides and download growth comparisons built on live
+        npm registry metrics.
+      </p>
+    </header>
+
+    {entries.length > 0 ? (
+      <ul class="blog-grid">
+        {entries.map((post, idx) => {
+          const slug = post.id.replace(/\.md$/, "");
+          const minutes = estimateReadingMinutes(post.body ?? "");
+          const dateIso = post.data.pubDate.toISOString().slice(0, 10);
+          return (
+            <li class="panel blog-card">
+              <a class="blog-card-thumb" href={"/blog/" + slug} tabindex="-1" aria-hidden="true">
+                <img
+                  src={post.data.heroImage}
+                  alt=""
+                  width="1200"
+                  height="630"
+                  loading={idx === 0 ? "eager" : "lazy"}
+                  decoding="async"
+                />
+              </a>
+              <div class="blog-card-body">
+                <div class="blog-meta">
+                  <time datetime={post.data.pubDate.toISOString()}>{dateIso}</time>
+                  <span aria-hidden="true">·</span>
+                  <span>{minutes} min read</span>
+                </div>
+                <h2>
+                  <a href={"/blog/" + slug}>{post.data.title}</a>
+                </h2>
+                <p>{post.data.description}</p>
+                <ul class="blog-pills" aria-label="Featured packages">
+                  {post.data.packages.slice(0, 5).map((pkg) => (
+                    <li>
+                      <a href={detailUrl("package", pkg, "last-month")}>{pkg}</a>
+                    </li>
+                  ))}
+                  {post.data.packages.length > 5 && (
+                    <li>
+                      <span>+{post.data.packages.length - 5} more</span>
+                    </li>
+                  )}
+                </ul>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    ) : (
+      <div class="panel blog-prose">
+        <p>New package comparisons and ecosystem breakdowns are on the way.</p>
+      </div>
+    )}
+  </div>
+</Layout>

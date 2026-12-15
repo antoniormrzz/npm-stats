@@ -13,6 +13,7 @@ import PackageCredits from "../../components/PackageCredits.astro";
 import Install from "../../components/Install";
 import { renderReadme } from "../../server/readme";
 import { periods, nameFromPath, periodOf, detailUrl } from "../../domain/packages";
+import { blogPosts } from "virtual:blog-manifest";
 import {
   downloadsApi,
   getPackage,
@@ -30,6 +31,9 @@ try {
 }
 const selected = Astro.url.searchParams.get("depVersion");
 const from = Astro.url.searchParams.get("depFrom") || undefined;
+const featuredPosts = name
+  ? blogPosts.filter((p) => p.packages.includes(name))
+  : [];
 let graph: ReleaseGraph | undefined = data
     ? (data.initialGraph ?? {
         version: data.version,
@@ -187,6 +191,18 @@ const packageJsonLd = data
           browser={offersRootImport(name, data.typeManifest)}
         />}
       </div>
+      {featuredPosts.length > 0 && (
+        <aside class="panel featured-posts" aria-label="Featured articles">
+          <span>Featured in:</span>
+          <ul>
+            {featuredPosts.map((post) => (
+              <li>
+                <a href={"/blog/" + post.slug}>{post.title}</a>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      )}
       <section
         id="readme"
         class="panel readme markdown-body"
