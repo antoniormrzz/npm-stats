@@ -11,6 +11,7 @@ test("Growth survives submission, replacing a package, reload and Back", async (
   const submit = page.getByRole("button", { name: "Compare", exact: true });
   await measure.selectOption("growth");
   await submit.click();
+  await expect(page).toHaveURL(/mode=growth/);
   await expect(measure).toHaveValue("growth");
   await help.hover();
   await expect(help).toHaveCSS("border-top-width", "0px");
@@ -31,10 +32,13 @@ test("Growth survives submission, replacing a package, reload and Back", async (
     .getByRole("textbox", { name: "Second package", exact: true })
     .fill("replacement");
   await submit.click();
+  await expect(page).toHaveURL(/b=replacement/);
   await page.reload();
+  await expect(page).toHaveURL(/b=replacement/);
   await expect(page).toHaveURL(/mode=growth/);
   await expect(measure).toHaveValue("growth");
   await page.goBack();
+  await expect(page).toHaveURL(/b=gap/);
   await expect(measure).toHaveValue("growth");
 });
 
