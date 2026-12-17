@@ -1,7 +1,12 @@
 ---
 import { getCollection, render } from "astro:content";
 import Layout from "../../layouts/Layout.astro";
-import { blogCompareUrl, estimateReadingMinutes } from "../../domain/blog";
+import {
+  blogCompareUrl,
+  estimateReadingMinutes,
+  formatBlogDate,
+  formatBlogMonthYear,
+} from "../../domain/blog";
 import { detailUrl } from "../../domain/packages";
 import "../../styles/blog.css";
 import "../../styles/prism-blog.css";
@@ -23,6 +28,9 @@ const minutes = estimateReadingMinutes(post.body ?? "");
 const canonical = "/blog/" + slug;
 const publishedIso = post.data.pubDate.toISOString();
 const modifiedIso = post.data.updatedDate?.toISOString();
+const displayDate = post.data.updatedDate ?? post.data.pubDate;
+const editionLabel =
+  (post.data.updatedDate ? "Updated " : "") + formatBlogMonthYear(displayDate);
 const compareTargets = (
   post.data.comparisonPackages?.length
     ? post.data.comparisonPackages
@@ -44,7 +52,7 @@ const jsonLd = JSON.stringify([
       ...(post.data.ogImage ? [new URL(post.data.ogImage, Astro.site).href] : []),
     ],
     datePublished: publishedIso,
-    ...(modifiedIso ? { dateModified: modifiedIso } : {}),
+    dateModified: modifiedIso ?? publishedIso,
     author: {
       "@type": "Person",
       name: "Antonio Ramirez",
@@ -123,16 +131,17 @@ const jsonLd = JSON.stringify([
     </nav>
 
     <header class="blog-header">
+      <p class="blog-edition">{editionLabel}</p>
       <h1>{post.data.title}</h1>
       <div class="blog-meta">
         <time datetime={publishedIso}>
-          Published {publishedIso.slice(0, 10)}
+          Published {formatBlogDate(post.data.pubDate)}
         </time>
-        {modifiedIso && (
+        {post.data.updatedDate && modifiedIso && (
           <>
             <span aria-hidden="true">·</span>
             <time datetime={modifiedIso}>
-              Updated {modifiedIso.slice(0, 10)}
+              Updated {formatBlogDate(post.data.updatedDate)}
             </time>
           </>
         )}

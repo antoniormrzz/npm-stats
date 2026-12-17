@@ -77,7 +77,40 @@ export function readmeResourceUrl(
     ? ["http:", "https:"]
     : ["http:", "https:", "mailto:", "irc:", "ircs:", "xmpp:"];
   if (!candidate || !allowed.includes(candidate.protocol)) return undefined;
-  if (!repo || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(value)) return value;
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(value)) {
+    if (
+      image &&
+      (candidate.hostname === "github.com" ||
+        candidate.hostname === "www.github.com") &&
+      !candidate.port &&
+      !candidate.username &&
+      !candidate.password &&
+      !candidate.search
+    ) {
+      const blob = candidate.pathname.match(
+        /^\/([^/]+)\/([^/]+)\/blob\/(.+\/.+)$/,
+      );
+      if (
+        blob &&
+        blob[1] !== "." &&
+        blob[1] !== ".." &&
+        blob[2] !== "." &&
+        blob[2] !== ".."
+      ) {
+        return (
+          "https://raw.githubusercontent.com/" +
+          blob[1] +
+          "/" +
+          blob[2] +
+          "/" +
+          blob[3] +
+          candidate.hash
+        );
+      }
+    }
+    return value;
+  }
+  if (!repo) return value;
   const root = image
     ? repo.replace("github.com", "raw.githubusercontent.com") + "/HEAD/"
     : repo + "/blob/HEAD/";

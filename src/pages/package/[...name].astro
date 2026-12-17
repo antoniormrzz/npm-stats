@@ -32,7 +32,7 @@ try {
 const selected = Astro.url.searchParams.get("depVersion");
 const from = Astro.url.searchParams.get("depFrom") || undefined;
 const featuredPosts = name
-  ? blogPosts.filter((p) => p.packages.includes(name))
+  ? blogPosts.filter((p) => p.packages.includes(name)).slice(0, 3)
   : [];
 let graph: ReleaseGraph | undefined = data
     ? (data.initialGraph ?? {

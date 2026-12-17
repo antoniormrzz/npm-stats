@@ -641,11 +641,6 @@ td {
 .pagination span {
   color: var(--muted);
 }
-.article,
-.message {
-  max-width: 49rem;
-  margin-inline: auto;
-}
 .article h1,
 .message h1 {
   font-size: clamp(2rem, 4vw, 3rem);
@@ -1826,7 +1821,8 @@ input[aria-invalid="true"]:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.9rem;
-  margin-bottom: 1.25rem;
+  margin-top: 1.4rem;
+  margin-bottom: 0;
   padding: 0.85rem 1.15rem;
   font-size: 0.92rem;
 }

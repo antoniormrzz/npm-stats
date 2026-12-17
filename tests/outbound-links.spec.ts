@@ -92,14 +92,14 @@ test("monorepo packages link to their GitHub directory and canary-only dist-tags
   ).toHaveAttribute("href", "https://github.com/demo/canary-pkg");
 });
 
-test("navigation shows the Sponsor link only on the home and about pages", async ({
+test("navigation hides the Sponsor link only on package and user pages", async ({
   page,
 }, info) => {
   const nav = page.getByRole("navigation", {
     name: info.project.name === "mobile" ? "Mobile" : "Main",
     exact: true,
   });
-  for (const route of ["/", "/about"]) {
+  for (const route of ["/", "/about", "/sponsor", "/privacy", "/blog", "/compare", "/search"]) {
     await page.goto(route);
     if (info.project.name === "mobile")
       await page.locator("details.mobile summary").click();
@@ -107,11 +107,57 @@ test("navigation shows the Sponsor link only on the home and about pages", async
       nav.getByRole("link", { name: "Sponsor", exact: true }),
     ).toBeVisible();
   }
-  for (const route of ["/package/demo", "/user/owner", "/compare", "/search"]) {
+  for (const route of ["/package/demo", "/user/owner"]) {
     await page.goto(route);
     await expect(
       page.locator("header").getByRole("link", { name: "Sponsor", exact: true }),
     ).toHaveCount(0);
+  }
+});
+
+test("blog, about, and sponsor content aligns with the header and footer wrap width", async ({
+  page,
+}) => {
+  for (const [route, selector] of [
+    ["/about", ".article"],
+    ["/sponsor", ".article"],
+    ["/privacy", ".article"],
+    ["/blog", ".blog-index"],
+  ] as const) {
+    await page.goto(route);
+    const bounds = await page.evaluate((sel) => {
+      const headerWrap = document
+        .querySelector("header .wrap")!
+        .getBoundingClientRect();
+      const content = document.querySelector(sel)!.getBoundingClientRect();
+      return {
+        leftDiff: Math.abs(headerWrap.left - content.left),
+        rightDiff: Math.abs(headerWrap.right - content.right),
+      };
+    }, selector);
+    expect(bounds.leftDiff).toBeLessThanOrEqual(1);
+    expect(bounds.rightDiff).toBeLessThanOrEqual(1);
+  }
+  const firstPostHref = await page
+    .locator('.blog-card h2 a[href^="/blog/"]')
+    .first()
+    .getAttribute("href");
+  if (firstPostHref) {
+    await page.goto(firstPostHref);
+    const postBounds = await page.evaluate(() => {
+      const headerWrap = document
+        .querySelector("header .wrap")!
+        .getBoundingClientRect();
+      const article = document
+        .querySelector(".blog-article")!
+        .getBoundingClientRect();
+      return {
+        leftDiff: Math.abs(headerWrap.left - article.left),
+        rightDiff: Math.abs(headerWrap.right - article.right),
+      };
+    });
+    expect(postBounds.leftDiff).toBeLessThanOrEqual(1);
+    expect(postBounds.rightDiff).toBeLessThanOrEqual(1);
   }
 });
 

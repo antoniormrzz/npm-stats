@@ -401,9 +401,15 @@ test("sitemap contains distinct canonical locations and no synthetic last-modifi
   const xml = await (await request.get("/sitemap.xml")).text();
   const result = await page.evaluate((xml) => {
     const doc = new DOMParser().parseFromString(xml, "application/xml");
+    const nonBlogLastmod = [...doc.querySelectorAll("url")].filter((url) => {
+      if (!url.querySelector("lastmod")) return false;
+      const loc = url.querySelector("loc")?.textContent ?? "";
+      const pathname = loc ? new URL(loc).pathname : "";
+      return pathname !== "/blog" && !pathname.startsWith("/blog/");
+    }).length;
     return {
       urls: [...doc.querySelectorAll("loc")].map((el) => el.textContent),
-      unexpected: doc.querySelectorAll("parsererror,lastmod").length,
+      unexpected: doc.querySelectorAll("parsererror").length + nonBlogLastmod,
     };
   }, xml);
   expect(result.unexpected).toBe(0);

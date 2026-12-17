@@ -24,6 +24,27 @@ export const ARTICLE_IMAGES_MAX_BYTES = 300 * 1024;
 /** Social-only JPEG fallback. Never loaded by the article itself. */
 export const OG_IMAGE_MAX_BYTES = 200 * 1024;
 
+const BLOG_MONTH_YEAR_FMT = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+const BLOG_DATE_FMT = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+export function formatBlogMonthYear(date: Date): string {
+  return BLOG_MONTH_YEAR_FMT.format(date);
+}
+
+export function formatBlogDate(date: Date): string {
+  return BLOG_DATE_FMT.format(date);
+}
+
 export function estimateReadingMinutes(markdown: string): number {
   const withoutCode = markdown.replace(/```[\s\S]*?```/g, " ");
   const words = withoutCode

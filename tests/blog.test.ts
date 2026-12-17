@@ -8,6 +8,8 @@ import {
   ARTICLE_IMAGES_MAX_BYTES,
   blogCompareUrl,
   estimateReadingMinutes,
+  formatBlogDate,
+  formatBlogMonthYear,
   HERO_IMAGE_MAX_BYTES,
   INLINE_IMAGE_MAX_BYTES,
   lintBlogContent,
@@ -197,4 +199,19 @@ Draft body.`,
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("formatBlogMonthYear and formatBlogDate format UTC dates cleanly without timezone drift", () => {
+  assert.equal(
+    formatBlogMonthYear(new Date("2026-12-01T00:00:00.000Z")),
+    "December 2026",
+  );
+  assert.equal(
+    formatBlogDate(new Date("2026-12-01T00:00:00.000Z")),
+    "December 1, 2026",
+  );
+  assert.equal(
+    formatBlogDate(new Date("2026-09-17T00:00:00.000Z")),
+    "September 17, 2026",
+  );
 });

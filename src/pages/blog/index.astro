@@ -1,7 +1,7 @@
 ---
 import { getCollection } from "astro:content";
 import Layout from "../../layouts/Layout.astro";
-import { estimateReadingMinutes } from "../../domain/blog";
+import { estimateReadingMinutes, formatBlogDate } from "../../domain/blog";
 import { detailUrl } from "../../domain/packages";
 import "../../styles/blog.css";
 
@@ -32,7 +32,7 @@ const entries = (await getCollection("blog", ({ data }) => !data.draft)).sort(
         {entries.map((post, idx) => {
           const slug = post.id.replace(/\.md$/, "");
           const minutes = estimateReadingMinutes(post.body ?? "");
-          const dateIso = post.data.pubDate.toISOString().slice(0, 10);
+          const dateLabel = formatBlogDate(post.data.pubDate);
           return (
             <li class="panel blog-card">
               <a class="blog-card-thumb" href={"/blog/" + slug} tabindex="-1" aria-hidden="true">
@@ -47,7 +47,7 @@ const entries = (await getCollection("blog", ({ data }) => !data.draft)).sort(
               </a>
               <div class="blog-card-body">
                 <div class="blog-meta">
-                  <time datetime={post.data.pubDate.toISOString()}>{dateIso}</time>
+                  <time datetime={post.data.pubDate.toISOString()}>{dateLabel}</time>
                   <span aria-hidden="true">·</span>
                   <span>{minutes} min read</span>
                 </div>

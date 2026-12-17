@@ -12,11 +12,16 @@ interface Props {
 }
 const { mobile = false } = Astro.props;
 const path = Astro.url.pathname.replace(/\/+$/, "") || "/";
+const hideSponsor =
+  path === "/package" ||
+  path.startsWith("/package/") ||
+  path === "/user" ||
+  path.startsWith("/user/");
 const links = [
   ...(blogPosts.length > 0
     ? [{ label: "Blog", href: "/blog", Icon: NewspaperIcon }]
     : []),
-  ...(path === "/" || path === "/about"
+  ...(!hideSponsor
     ? [{ label: "Sponsor", href: "/sponsor", Icon: HeartIcon }]
     : []),
   { label: "About", href: "/about", Icon: InformationCircleIcon },
